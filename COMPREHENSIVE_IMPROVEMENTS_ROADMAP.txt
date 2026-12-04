@@ -1,0 +1,2900 @@
+================================================================================
+    COMPREHENSIVE IMPROVEMENTS ROADMAP - ACADEMIAAI PROJECT
+    Generated: July 26, 2026
+    Total Issues Identified: 100+
+================================================================================
+
+TABLE OF CONTENTS:
+------------------
+1. CRITICAL SECURITY VULNERABILITIES (Must Fix Immediately)
+2. HIGH PRIORITY BUGS & ISSUES
+3. PERFORMANCE OPTIMIZATIONS
+4. CODE QUALITY IMPROVEMENTS
+5. DEPENDENCY UPDATES & UPGRADES
+6. ARCHITECTURE ENHANCEMENTS
+7. NEW FEATURE ADDITIONS
+8. TESTING IMPROVEMENTS
+9. DOCUMENTATION NEEDS
+10. DEPLOYMENT & DEVOPS
+11. MONITORING & OBSERVABILITY
+12. DATABASE OPTIMIZATIONS
+13. API IMPROVEMENTS
+14. FRONTEND ENHANCEMENTS (If Applicable)
+15. SECURITY HARDENING
+16. ACCESSIBILITY IMPROVEMENTS
+17. SCALABILITY ENHANCEMENTS
+18. USER EXPERIENCE IMPROVEMENTS
+19. ADMINISTRATIVE FEATURES
+20. COMPLIANCE & LEGAL
+
+================================================================================
+SECTION 1: CRITICAL SECURITY VULNERABILITIES (FIX IMMEDIATELY)
+================================================================================
+
+1.1 HARDCODED CREDENTIALS IN VERSION CONTROL
+   Location: docker-compose.yml:11, backend/config/settings/base.py:100
+   Issue: PostgreSQL password "Swaraj@123" exposed in repository
+   Impact: Anyone with repo access has database credentials
+   Fix Steps:
+   - Remove password from docker-compose.yml
+   - Use ${POSTGRES_PASSWORD} environment variable instead
+   - Add to .env and .env.example (without actual password)
+   - Purge from git history: git filter-repo --path docker-compose.yml
+   - Rotate production database password immediately
+   - Use secrets management (AWS Secrets Manager, HashiCorp Vault)
+   Priority: CRITICAL - Fix Today
+   Estimated Time: 2 hours
+
+1.2 JWT TOKEN BLACKLIST NOT FUNCTIONAL
+   Location: backend/config/settings/base.py:185
+   Issue: BLACKLIST_AFTER_ROTATION=True but token_blacklist not installed
+   Impact: Revoked tokens still work, logout doesn't work properly
+   Fix Steps:
+   - Add 'rest_framework_simplejwt.token_blacklist' to INSTALLED_APPS
+   - Run: python manage.py migrate
+   - Create OutstandingToken and BlacklistedToken tables
+   - Test token rotation and blacklisting
+   Priority: CRITICAL - Fix Today
+   Estimated Time: 30 minutes
+
+1.3 ACCOUNT LOCKOUT BYPASS VIA EMAIL CASE VARIATION
+   Location: backend/accounts/lockout.py:48-50
+   Issue: user@example.com vs USER@example.com are different cache keys
+   Impact: Attackers bypass rate limiting by changing email case
+   Fix Steps:
+   - Normalize email to lowercase in _get_lockout_key()
+   - Normalize in _get_failed_attempt_key()
+   - Normalize in _get_lockout_ts_key()
+   - Add test: test_lockout_case_insensitive()
+   Code Change:
+     def _get_lockout_key(identifier: str) -> str:
+         return f"lockout:{identifier.lower()}"
+   Priority: CRITICAL - Fix Today
+   Estimated Time: 15 minutes
+
+1.4 RACE CONDITION IN SCAN COUNTING
+   Location: backend/accounts/models.py:50-52
+   Issue: Non-atomic increment allows users to exceed scan limits
+   Impact: Revenue loss, unfair usage
+   Fix Steps:
+   - Replace self.scans_this_month += 1 with F() expression
+   - Use database-level atomic update
+   - Add select_for_update() where necessary
+   - Test with concurrent requests
+   Code Change:
+     from django.db.models import F
+     def increment_scans(self):
+         User.objects.filter(id=self.id).update(
+             scans_this_month=F('scans_this_month') + 1
+         )
+         self.refresh_from_db()
+   Priority: CRITICAL
+   Estimated Time: 1 hour
+
+1.5 STORAGE LIMITS NOT ENFORCED ON UPLOADS
+   Location: backend/plagiarism/views.py:20-39
+   Issue: Files processed without checking user storage quota
+   Impact: Users exceed storage limits, resource abuse
+   Fix Steps:
+   - Check file size before processing
+   - Verify user.storage_used + file_size <= user.storage_limit
+   - Return 413 Payload Too Large if exceeded
+   - Add storage quota middleware
+   Code Addition:
+     file_size = len(uploaded_file.read())
+     uploaded_file.seek(0)
+     if request.user.storage_used + file_size > request.user.storage_limit:
+         return Response({"error": "Storage limit exceeded"}, 
+                        status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+   Priority: CRITICAL
+   Estimated Time: 2 hours
+
+1.6 MISSING DJANGO-RATELIMIT PACKAGE
+   Location: backend/requirements.txt (missing)
+   Issue: Rate limiting configured but package not installed
+   Impact: All rate limits non-functional, DoS vulnerability
+   Fix Steps:
+   - Add django-ratelimit>=4.1.0 to requirements.txt
+   - pip install django-ratelimit
+   - Verify rate limit decorators work
+   - Add rate limit tests
+   Priority: CRITICAL - Fix Today
+   Estimated Time: 15 minutes
+
+1.7 EMAIL VERIFICATION NOT ENFORCED
+   Location: backend/accounts/views.py, permissions.py
+   Issue: Users can use all features without verifying email
+   Impact: Spam accounts, fake registrations
+   Fix Steps:
+   - Create IsEmailVerified permission class
+   - Add to protected views (scans, documents, etc.)
+   - Allow login but restrict features
+   - Add user notification prompting verification
+   Code Addition (core/permissions.py):
+     class IsEmailVerified(BasePermission):
+         def has_permission(self, request, view):
+             if not request.user.is_authenticated:
+                 return False
+             if not request.user.email_verified:
+                 self.message = "Please verify your email to access this feature"
+                 return False
+             return True
+   Priority: HIGH
+   Estimated Time: 3 hours
+
+1.8 PASSWORD CHANGE DOESN'T INVALIDATE OTHER SESSIONS
+   Location: backend/accounts/views.py:106-125
+   Issue: After password change, other devices remain logged in
+   Impact: Security breach if password changed due to compromise
+   Fix Steps:
+   - Import update_session_auth_hash from django.contrib.auth
+   - Call after password change to keep current session valid
+   - Or invalidate all sessions and force re-login
+   Code Addition:
+     from django.contrib.auth import update_session_auth_hash
+     request.user.save()
+     update_session_auth_hash(request, request.user)
+   Priority: CRITICAL
+   Estimated Time: 30 minutes
+
+1.9 WEAK CORS CONFIGURATION
+   Location: backend/config/settings/base.py:133
+   Issue: CORS_ALLOW_CREDENTIALS with multiple origins
+   Impact: Potential credential leakage
+   Fix Steps:
+   - For credentialed requests, use single origin only
+   - Or implement dynamic origin validation
+   - Add CORS_ORIGIN_WHITELIST validation
+   - Ensure all origins use HTTPS in production
+   Priority: HIGH
+   Estimated Time: 1 hour
+
+1.10 JWT SIGNING KEY DEFAULTS TO SECRET_KEY
+   Location: backend/config/settings/base.py:185
+   Issue: JWT uses same key as Django SECRET_KEY
+   Impact: Single key compromise affects all authentication
+   Fix Steps:
+   - Remove default=SECRET_KEY fallback
+   - Require JWT_SIGNING_KEY environment variable
+   - Generate strong key: python -c 'import secrets; print(secrets.token_urlsafe(50))'
+   - Update .env.example with generation instructions
+   - Rotate in production
+   Priority: CRITICAL
+   Estimated Time: 30 minutes
+
+1.11 SQL INJECTION RISK IN SEARCH QUERIES
+   Location: backend/documents/views.py:253-268
+   Issue: Search queries passed to external APIs without validation
+   Impact: Potential injection attacks
+   Fix Steps:
+   - Validate and sanitize all search inputs
+   - Use parameterized queries
+   - Add input length limits
+   - Escape special characters
+   - Add query validation middleware
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+1.12 MISSING CONTENT-TYPE VALIDATION ON FILE UPLOADS
+   Location: backend/plagiarism/views.py:24-34
+   Issue: Only checks file extension, not actual content
+   Impact: Malicious files disguised as documents
+   Fix Steps:
+   - Install python-magic>=0.4.27
+   - Validate actual file MIME type
+   - Check magic bytes, not just extension
+   - Add file size limits
+   - Scan uploads with antivirus (ClamAV)
+   Code Addition:
+     import magic
+     mime = magic.from_buffer(uploaded_file.read(2048), mime=True)
+     uploaded_file.seek(0)
+     if mime not in ALLOWED_MIME_TYPES:
+         raise ValidationError("Invalid file type")
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+1.13 USER ENUMERATION VIA REGISTRATION API
+   Location: backend/accounts/serializers.py:15
+   Issue: Returns specific error "Email already exists"
+   Impact: Attackers can enumerate registered users
+   Fix Steps:
+   - Return generic success message for all registration attempts
+   - Send email if user exists vs new registration
+   - Add rate limiting to registration endpoint
+   - Log registration attempts for monitoring
+   Priority: MEDIUM
+   Estimated Time: 1 hour
+
+1.14 API KEYS MAY LEAK IN ERROR LOGS
+   Location: backend/services/citation_service.py:29
+   Issue: Authorization headers logged during exceptions
+   Impact: API keys exposed in log files
+   Fix Steps:
+   - Configure logging to redact sensitive headers
+   - Use custom exception handler that strips credentials
+   - Add SENSITIVE_HEADERS setting
+   - Audit all logging statements
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+1.15 MISSING HTTPS ENFORCEMENT IN SETTINGS
+   Location: backend/config/settings/base.py
+   Issue: No SECURE_SSL_REDIRECT in base settings
+   Impact: HTTP connections allowed even in production
+   Fix Steps:
+   - Add SECURE_SSL_REDIRECT = not DEBUG
+   - Ensure all cookie flags secure in production
+   - Add HSTS headers (already in production.py)
+   - Test with HTTP requests
+   Priority: HIGH
+   Estimated Time: 30 minutes
+
+================================================================================
+SECTION 2: HIGH PRIORITY BUGS & ISSUES
+================================================================================
+
+2.1 N+1 QUERY DISASTER IN STORAGE CALCULATION
+   Location: backend/accounts/tasks.py:29-40
+   Issue: Loops through all users, then documents for each
+   Impact: With 1000 users × 10 docs = 10,001 queries, timeout
+   Fix Steps:
+   - Use aggregation with annotate()
+   - Calculate in single query
+   - Add database index on user_id
+   Code Replacement:
+     from django.db.models import Sum, F, Q
+     from django.db.models.functions import Coalesce, Length
+     
+     User.objects.annotate(
+         calculated_storage=Coalesce(
+             Sum(Length('documents__content__text')), 0
+         )
+     ).update(storage_used=F('calculated_storage'))
+   Priority: HIGH
+   Estimated Time: 3 hours
+
+2.2 SILENT EMAIL SENDING FAILURES
+   Location: backend/accounts/verification.py:41-48, 62-69
+   Issue: Email failures logged but function returns success
+   Impact: Users think verification sent but never receive it
+   Fix Steps:
+   - Raise exception on email failure
+   - Return error status to caller
+   - Add retry logic with exponential backoff
+   - Queue failed emails for retry
+   - Monitor email delivery rates
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+2.3 MISSING TRANSACTION MANAGEMENT IN CITATION CREATION
+   Location: backend/documents/views.py:185-229
+   Issue: Creates database objects even if API calls fail
+   Impact: Inconsistent data state, orphaned records
+   Fix Steps:
+   - Wrap in transaction.atomic()
+   - Rollback on API failure
+   - Add proper exception handling
+   - Test failure scenarios
+   Code Wrapper:
+     from django.db import transaction
+     
+     with transaction.atomic():
+         citation = Citation.objects.create(...)
+         api_result = call_external_api()
+         citation.api_data = api_result
+         citation.save()
+   Priority: HIGH
+   Estimated Time: 1 hour
+
+2.4 DUPLICATE CODE IN FORMAT CHECKERS
+   Location: backend/documents/views.py:100-200
+   Issue: Each format checker (IEEE, APA, MLA) has similar duplicated code
+   Impact: Bugs in one not fixed in others, maintenance burden
+   Fix Steps:
+   - Extract common validation logic to base class
+   - Use strategy pattern for format-specific rules
+   - Create FormatChecker abstract base class
+   - Implement each format as separate class
+   - Add format checker registry
+   Priority: MEDIUM
+   Estimated Time: 6 hours
+
+2.5 RACE CONDITION IN STORAGE INCREMENT
+   Location: backend/accounts/models.py:56
+   Issue: add_storage() method not atomic
+   Impact: Storage calculations incorrect under concurrent uploads
+   Fix Steps:
+   - Use F() expression for atomic update
+   - Add select_for_update() if needed
+   - Test with concurrent file uploads
+   Code Fix:
+     def add_storage(self, bytes_count):
+         User.objects.filter(id=self.id).update(
+             storage_used=F('storage_used') + bytes_count
+         )
+         self.refresh_from_db()
+   Priority: HIGH
+   Estimated Time: 30 minutes
+
+2.6 TYPO IN ERROR MESSAGE
+   Location: backend/documents/views.py:104
+   Issue: "Document not not found" (double "not")
+   Fix: Change to "Document not found"
+   Priority: LOW
+   Estimated Time: 1 minute
+
+2.7 INEFFICIENT TEXT PROCESSING IN AI DETECTOR
+   Location: backend/ml/ai_detector.py:93-98
+   Issue: Re-splitting text multiple times instead of caching
+   Impact: Wasted CPU on large documents
+   Fix Steps:
+   - Cache sentence and word splits
+   - Use lru_cache for repeated calls
+   - Profile and optimize hot paths
+   Priority: MEDIUM
+   Estimated Time: 2 hours
+
+2.8 MISSING ERROR HANDLING IN FILE EXTRACTION
+   Location: backend/plagiarism/views.py:27-34
+   Issue: pdfplumber.open() and Document() can raise exceptions not caught
+   Impact: Uncaught exceptions crash the request
+   Fix Steps:
+   - Add try-except around all file operations
+   - Return user-friendly error messages
+   - Log detailed errors for debugging
+   - Add file corruption detection
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+2.9 REDIS CONNECTION NOT VALIDATED AT STARTUP
+   Location: backend/config/settings/base.py:189-206
+   Issue: Silently falls back to LocMemCache if Redis down
+   Impact: Different cache behavior, hard to debug production issues
+   Fix Steps:
+   - Validate Redis connection at startup
+   - Fail fast in production if Redis unavailable
+   - Add health check endpoint that verifies Redis
+   - Monitor Redis connection status
+   Priority: MEDIUM
+   Estimated Time: 2 hours
+
+2.10 MISSING REQUEST BODY SIZE VALIDATION
+   Location: backend/core/middleware.py:28-38
+   Issue: RequestBodySizeMiddleware checks CONTENT_LENGTH header (can be spoofed)
+   Impact: Large uploads could DoS server
+   Fix Steps:
+   - Stream and count actual bytes received
+   - Enforce hard limit at nginx/load balancer level
+   - Add progressive size checking during upload
+   - Return 413 when exceeded
+   Priority: MEDIUM
+   Estimated Time: 2 hours
+
+================================================================================
+SECTION 3: PERFORMANCE OPTIMIZATIONS
+================================================================================
+
+3.1 SYNCHRONOUS API CALLS BLOCK REQUEST WORKERS
+   Location: backend/services/groq_service.py, citation_service.py
+   Issue: Long-running API calls (30-90s timeout) block worker threads
+   Impact: Poor scalability, worker starvation under load
+   Fix Steps:
+   - Move all external API calls to Celery async tasks
+   - Return task ID immediately to client
+   - Implement webhook/polling for results
+   - Add task progress tracking
+   - Use async/await with asyncio where appropriate
+   Example:
+     @shared_task
+     def analyze_with_groq_async(document_id, text):
+         result = groq_service.analyze(text)
+         document = Document.objects.get(id=document_id)
+         document.ai_result = result
+         document.save()
+         return result
+   Priority: HIGH
+   Estimated Time: 8 hours
+
+3.2 MISSING DATABASE INDEXES
+   Location: Multiple models
+   Issues Identified:
+   - Citation.doi (frequently searched)
+   - Document.created_at (used in ordering)
+   - PlagiarismCheck.status (filtered often)
+   - User.email (already unique, but add explicit index)
+   - AIScanResult.created_at (for time-based queries)
+   Fix Steps:
+   - Add db_index=True to appropriate fields
+   - Create composite indexes for common query patterns
+   - Analyze slow query log
+   - Use django-debug-toolbar to identify missing indexes
+   Migrations Needed:
+     class Migration:
+         operations = [
+             migrations.AddIndex('Citation', ['doi'], name='citation_doi_idx'),
+             migrations.AddIndex('Document', ['user', 'created_at'], 
+                               name='doc_user_created_idx'),
+         ]
+   Priority: HIGH
+   Estimated Time: 3 hours
+
+3.3 N+1 QUERY IN PLAGIARISM HISTORY VIEW
+   Location: backend/plagiarism/views.py:65-71
+   Issue: select_related("user") when user is already request.user
+   Impact: Unnecessary database query
+   Fix: Remove unnecessary select_related or use prefetch_related properly
+   Priority: LOW
+   Estimated Time: 15 minutes
+
+3.4 INEFFICIENT DOCUMENT STATS QUERIES
+   Location: backend/accounts/views.py:132-147
+   Issue: Four separate count queries instead of one aggregation
+   Impact: 4x database round trips
+   Fix Steps:
+   - Combine into single query with annotations
+   - Cache results with appropriate TTL
+   - Use Redis for frequently accessed stats
+   Code Optimization:
+     from django.db.models import Count, Sum
+     stats = User.objects.filter(id=request.user.id).annotate(
+         total_docs=Count('documents'),
+         total_scans=Count('plagiarism_checks'),
+         total_citations=Count('citations'),
+         total_storage=Sum('documents__size')
+     ).values('total_docs', 'total_scans', 'total_citations', 'total_storage').first()
+   Priority: MEDIUM
+   Estimated Time: 1 hour
+
+3.5 ADD QUERY RESULT CACHING
+   Location: Throughout application
+   Issue: Repeated queries for same data not cached
+   Fix Steps:
+   - Implement Redis caching for frequently accessed data
+   - Add cache invalidation on updates
+   - Use cache_page decorator for API endpoints
+   - Implement cache warming for common queries
+   - Monitor cache hit rates
+   Example:
+     from django.views.decorators.cache import cache_page
+     
+     @cache_page(60 * 5)  # Cache for 5 minutes
+     def get_standards_list(request):
+         ...
+   Priority: MEDIUM
+   Estimated Time: 6 hours
+
+3.6 OPTIMIZE FILE UPLOAD HANDLING
+   Location: backend/plagiarism/views.py
+   Issue: Entire file loaded into memory before processing
+   Fix Steps:
+   - Stream file upload to storage directly
+   - Process files in chunks
+   - Use temporary file storage
+   - Implement resumable uploads for large files
+   - Add compression for text extraction
+   Priority: MEDIUM
+   Estimated Time: 4 hours
+
+3.7 ADD DATABASE CONNECTION POOLING
+   Location: backend/config/settings/base.py
+   Issue: No connection pooling configured
+   Fix Steps:
+   - Install django-db-geventpool or pgbouncer
+   - Configure connection pool size
+   - Set max_overflow and timeout parameters
+   - Monitor connection pool usage
+   Configuration:
+     DATABASES['default']['CONN_MAX_AGE'] = 600
+     DATABASES['default']['OPTIONS'] = {
+         'connect_timeout': 10,
+         'options': '-c statement_timeout=30000'
+     }
+   Priority: MEDIUM
+   Estimated Time: 2 hours
+
+3.8 IMPLEMENT CDN FOR STATIC FILES
+   Location: Deployment configuration
+   Issue: Static files served from application server
+   Fix Steps:
+   - Configure AWS CloudFront or Cloudflare CDN
+   - Update STATIC_URL to CDN domain
+   - Set proper cache headers
+   - Implement asset versioning/hashing
+   - Configure CORS for CDN
+   Priority: LOW
+   Estimated Time: 4 hours
+
+3.9 ADD RESPONSE COMPRESSION
+   Location: backend/config/settings/base.py
+   Issue: No gzip compression configured
+   Fix Steps:
+   - Add GZipMiddleware to MIDDLEWARE
+   - Configure at nginx/load balancer level (preferred)
+   - Set minimum response size for compression
+   - Monitor compression ratios
+   Configuration:
+     MIDDLEWARE = [
+         'django.middleware.gzip.GZipMiddleware',
+         ...
+     ]
+   Priority: LOW
+   Estimated Time: 1 hour
+
+3.10 OPTIMIZE CELERY TASK EXECUTION
+   Location: backend/config/celery.py, task definitions
+   Issue: No task prioritization, rate limiting, or optimization
+   Fix Steps:
+   - Add task priorities (high, normal, low queues)
+   - Implement rate limiting for external API tasks
+   - Add task timeouts and retries
+   - Use Celery Canvas for complex workflows
+   - Monitor task execution times
+   - Add dead letter queue for failed tasks
+   Configuration:
+     CELERY_TASK_ROUTES = {
+         'accounts.tasks.send_verification_email': {'queue': 'high'},
+         'plagiarism.tasks.run_plagiarism_scan': {'queue': 'normal'},
+         'accounts.tasks.update_storage_stats': {'queue': 'low'},
+     }
+   Priority: MEDIUM
+   Estimated Time: 6 hours
+
+================================================================================
+SECTION 4: CODE QUALITY IMPROVEMENTS
+================================================================================
+
+4.1 MISSING TYPE HINTS
+   Location: Throughout codebase
+   Issue: No type annotations make code hard to understand
+   Fix Steps:
+   - Add type hints to all function signatures
+   - Use mypy for static type checking
+   - Add mypy.ini configuration
+   - Integrate mypy into CI/CD pipeline
+   Example:
+     from typing import Optional, Dict, List, Any
+     
+     def send_verification_email(user: User) -> str:
+         """Send verification email and return code."""
+         code: str = _generate_code()
+         ...
+         return code
+   Priority: MEDIUM
+   Estimated Time: 20 hours (entire codebase)
+
+4.2 MISSING DOCSTRINGS
+   Location: Most functions and classes
+   Issue: No documentation for complex logic
+   Fix Steps:
+   - Add Google-style or NumPy-style docstrings
+   - Document all public APIs
+   - Use Sphinx for documentation generation
+   - Add examples to complex functions
+   Example:
+     def check_plagiarism(text: str, threshold: float = 0.8) -> Dict[str, Any]:
+         """
+         Check text for plagiarism against multiple sources.
+         
+         Args:
+             text: The text content to analyze
+             threshold: Similarity threshold (0.0-1.0) for matches
+         
+         Returns:
+             Dictionary containing:
+             - overall_score: Float percentage (0-100)
+             - matches: List of detected matches
+             - sources_searched: Number of sources checked
+         
+         Raises:
+             ValueError: If text is empty or threshold invalid
+         """
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+4.3 INCONSISTENT ERROR HANDLING
+   Location: Throughout codebase
+   Issue: Mix of exceptions, None returns, and error responses
+   Fix Steps:
+   - Standardize on custom exception classes
+   - Create hierarchy: AppError > ValidationError > etc.
+   - Implement global exception handler
+   - Return consistent error response format
+   Structure:
+     class AcademiaAIException(Exception):
+         """Base exception"""
+         status_code = 500
+         default_message = "An error occurred"
+     
+     class ValidationError(AcademiaAIException):
+         status_code = 400
+     
+     class QuotaExceededError(AcademiaAIException):
+         status_code = 403
+         default_message = "Quota exceeded"
+   Priority: HIGH
+   Estimated Time: 8 hours
+
+4.4 MAGIC NUMBERS AND STRINGS THROUGHOUT CODE
+   Location: Multiple files
+   Issue: Hardcoded values like timeout=30, limit=100
+   Fix Steps:
+   - Create constants.py file
+   - Define all constants in one place
+   - Use descriptive constant names
+   - Group related constants into classes/enums
+   Example (core/constants.py):
+     class ScanLimits:
+         FREE_TIER_MONTHLY = 10
+         PREMIUM_TIER_MONTHLY = -1  # Unlimited
+         MAX_FILE_SIZE_MB = 10
+         MAX_TEXT_LENGTH = 100000
+     
+     class TimeoutSeconds:
+         GROQ_API = 90
+         CITATION_API = 30
+         EMAIL_SEND = 10
+   Priority: MEDIUM
+   Estimated Time: 4 hours
+
+4.5 IMPLEMENT PROPER LOGGING
+   Location: Throughout codebase
+   Issue: Inconsistent logging, some places use print()
+   Fix Steps:
+   - Remove all print() statements
+   - Use structured logging with contextvars
+   - Add request_id to all logs
+   - Configure different log levels per environment
+   - Send logs to centralized system (ELK, CloudWatch)
+   Implementation:
+     import logging
+     logger = logging.getLogger(__name__)
+     
+     logger.info("User action", extra={
+         'user_id': user.id,
+         'action': 'plagiarism_scan',
+         'request_id': request.id,
+     })
+   Priority: HIGH
+   Estimated Time: 6 hours
+
+4.6 ADD INPUT VALIDATION LAYER
+   Location: All API views
+   Issue: Validation scattered across serializers and views
+   Fix Steps:
+   - Create validation schemas with Pydantic or marshmallow
+   - Centralize validation logic
+   - Add custom validators for common patterns
+   - Return detailed validation errors
+   Example:
+     from pydantic import BaseModel, validator, EmailStr
+     
+     class ScanRequest(BaseModel):
+         text: str
+         threshold: float = 0.8
+         
+         @validator('text')
+         def text_not_empty(cls, v):
+             if not v.strip():
+                 raise ValueError('Text cannot be empty')
+             return v
+   Priority: MEDIUM
+   Estimated Time: 8 hours
+
+4.7 REFACTOR GOD CLASSES
+   Location: backend/documents/views.py:56-200 (StandardsCheckView)
+   Issue: Single class handles too many responsibilities
+   Fix Steps:
+   - Extract each format checker to separate class
+   - Use strategy pattern for format checking
+   - Create FormatChecker base class
+   - Implement registry for format checkers
+   Structure:
+     class FormatChecker(ABC):
+         @abstractmethod
+         def check(self, text: str) -> List[Issue]:
+             pass
+     
+     class IEEEChecker(FormatChecker):
+         def check(self, text: str) -> List[Issue]:
+             ...
+     
+     class APAChecker(FormatChecker):
+         ...
+     
+     FORMAT_CHECKERS = {
+         'ieee': IEEEChecker(),
+         'apa': APAChecker(),
+         ...
+     }
+   Priority: MEDIUM
+   Estimated Time: 8 hours
+
+4.8 ELIMINATE TIGHT COUPLING IN SERVICES
+   Location: backend/services/
+   Issue: Services directly import and create model instances
+   Fix Steps:
+   - Implement repository pattern
+   - Use dependency injection
+   - Create interfaces/protocols for repositories
+   - Make services testable without database
+   Example:
+     class DocumentRepository:
+         @staticmethod
+         def create(user: User, content: Dict) -> Document:
+             return Document.objects.create(user=user, content=content)
+         
+         @staticmethod
+         def find_by_id(doc_id: int) -> Optional[Document]:
+             return Document.objects.filter(id=doc_id).first()
+     
+     class PlagiarismService:
+         def __init__(self, doc_repo: DocumentRepository):
+             self.doc_repo = doc_repo
+   Priority: MEDIUM
+   Estimated Time: 12 hours
+
+4.9 ADD CODE LINTING AND FORMATTING
+   Location: Project root
+   Issue: No consistent code style enforcement
+   Fix Steps:
+   - Add black for code formatting
+   - Add isort for import sorting
+   - Add flake8 or ruff for linting
+   - Add pre-commit hooks
+   - Configure in pyproject.toml
+   Files to Create:
+     # pyproject.toml
+     [tool.black]
+     line-length = 100
+     target-version = ['py311']
+     
+     [tool.isort]
+     profile = "black"
+     line_length = 100
+     
+     # .pre-commit-config.yaml
+     repos:
+       - repo: https://github.com/psf/black
+         rev: 23.12.0
+         hooks:
+           - id: black
+       - repo: https://github.com/pycqa/isort
+         rev: 5.13.0
+         hooks:
+           - id: isort
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+4.10 IMPLEMENT DESIGN PATTERNS
+   Location: Various areas needing refactoring
+   Patterns to Implement:
+   - Factory Pattern: For creating different scan types
+   - Strategy Pattern: For format checking algorithms
+   - Observer Pattern: For event notifications
+   - Chain of Responsibility: For middleware processing
+   - Singleton Pattern: For service instances
+   Priority: LOW
+   Estimated Time: 16 hours
+
+================================================================================
+SECTION 5: DEPENDENCY UPDATES & UPGRADES
+================================================================================
+
+5.1 PIN DJANGO VERSION RANGE
+   Location: backend/requirements.txt:2
+   Current: Django>=5.0,<7.0
+   Issue: Allows major version jumps with breaking changes
+   Fix: Django>=5.0,<5.2
+   Priority: HIGH
+   Estimated Time: 15 minutes
+
+5.2 ADD MISSING DEPENDENCIES
+   Dependencies to Add:
+   - django-ratelimit>=4.1.0 (rate limiting - CRITICAL)
+   - python-magic>=0.4.27 (file type validation)
+   - django-silk>=5.0 (SQL profiling in development)
+   - django-extensions>=3.2 (shell_plus and other utilities)
+   - django-health-check>=3.18 (health monitoring)
+   - django-storages>=1.14 (S3 storage backend)
+   - boto3>=1.34 (AWS SDK if using S3)
+   - pillow>=10.2 (image processing if needed)
+   - django-celery-beat>=2.5 (periodic tasks UI)
+   - flower>=2.0 (Celery monitoring)
+   Priority: HIGH
+   Estimated Time: 1 hour
+
+5.3 PIN ALL TEST DEPENDENCIES
+   Current: pytest>=7.4 (no upper bound)
+   Fix:
+     pytest>=7.4,<8.0
+     pytest-django>=4.7,<5.0
+     pytest-cov>=4.1,<5.0
+     pytest-xdist>=3.5,<4.0  # Add for parallel testing
+     pytest-mock>=3.12,<4.0  # Add for mocking
+     factory-boy>=3.3,<4.0
+     faker>=22.0,<23.0
+   Priority: MEDIUM
+   Estimated Time: 30 minutes
+
+5.4 UPDATE SECURITY-CRITICAL PACKAGES
+   Check and Update:
+   - requests (for security patches)
+   - cryptography (via argon2-cffi)
+   - djangorestframework (security updates)
+   - django-cors-headers (security fixes)
+   Command: pip list --outdated
+   Then review and update each package
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+5.5 ADD DEVELOPMENT DEPENDENCIES SECTION
+   Create requirements-dev.txt:
+     -r requirements.txt
+     
+     # Development Tools
+     django-debug-toolbar>=4.2
+     django-silk>=5.0
+     ipython>=8.20
+     ipdb>=0.13
+     
+     # Code Quality
+     black>=23.12
+     isort>=5.13
+     flake8>=7.0
+     mypy>=1.8
+     pylint>=3.0
+     
+     # Testing
+     pytest-django>=4.7
+     pytest-cov>=4.1
+     coverage>=7.4
+     
+     # Documentation
+     sphinx>=7.2
+     sphinx-rtd-theme>=2.0
+   Priority: MEDIUM
+   Estimated Time: 1 hour
+
+5.6 CREATE PRODUCTION REQUIREMENTS FILE
+   Create requirements-prod.txt (minimal production deps):
+     -r requirements.txt
+     
+     # Production-only
+     gunicorn[gevent]>=21.2
+     psycopg2>=2.9  # Instead of psycopg2-binary
+     django-prometheus>=2.3
+     newrelic>=9.5  # If using New Relic
+   Priority: LOW
+   Estimated Time: 30 minutes
+
+5.7 SET UP DEPENDABOT OR RENOVATE
+   Location: .github/dependabot.yml
+   Issue: No automated dependency updates
+   Fix Steps:
+   - Create dependabot.yml configuration
+   - Configure weekly dependency checks
+   - Enable security updates
+   - Set up auto-merge for minor updates
+   Configuration:
+     version: 2
+     updates:
+       - package-ecosystem: "pip"
+         directory: "/backend"
+         schedule:
+           interval: "weekly"
+         open-pull-requests-limit: 10
+   Priority: MEDIUM
+   Estimated Time: 1 hour
+
+5.8 AUDIT DEPENDENCIES FOR VULNERABILITIES
+   Tools to Use:
+   - pip-audit (Python packages)
+   - safety check (security vulnerabilities)
+   - snyk (comprehensive scanning)
+   Commands:
+     pip install pip-audit
+     pip-audit
+     
+     pip install safety
+     safety check
+   Priority: HIGH
+   Estimated Time: 1 hour
+
+================================================================================
+SECTION 6: ARCHITECTURE ENHANCEMENTS
+================================================================================
+
+6.1 IMPLEMENT MICROSERVICES ARCHITECTURE (FUTURE)
+   Current: Monolithic Django application
+   Proposed: Split into services
+   Services to Extract:
+   - Authentication Service (accounts)
+   - Document Processing Service (documents, file handling)
+   - AI/ML Service (plagiarism detection, AI detection)
+   - Citation Service (citation management)
+   - Notification Service (emails, webhooks)
+   Benefits: Independent scaling, technology flexibility, fault isolation
+   Priority: LOW (Future roadmap)
+   Estimated Time: 200+ hours
+
+6.2 IMPLEMENT EVENT-DRIVEN ARCHITECTURE
+   Location: Throughout application
+   Issue: Tight coupling between components
+   Fix Steps:
+   - Implement event bus (RabbitMQ, Kafka, or AWS EventBridge)
+   - Create event publishers and subscribers
+   - Define event schemas
+   - Implement saga pattern for distributed transactions
+   Events to Implement:
+     - UserRegistered
+     - EmailVerified
+     - ScanCompleted
+     - DocumentCreated
+     - QuotaExceeded
+     - PaymentProcessed
+   Priority: MEDIUM
+   Estimated Time: 40 hours
+
+6.3 ADD API GATEWAY LAYER
+   Location: New service
+   Purpose: Single entry point for all API requests
+   Features:
+   - Request routing
+   - Rate limiting
+   - Authentication/authorization
+   - Request/response transformation
+   - API versioning
+   - Circuit breaking
+   Tools: Kong, AWS API Gateway, or custom Django implementation
+   Priority: MEDIUM
+   Estimated Time: 60 hours
+
+6.4 IMPLEMENT CQRS PATTERN
+   Location: High-read operations (document retrieval, stats)
+   Issue: Same models for read and write operations
+   Fix Steps:
+   - Separate read models from write models
+   - Use materialized views for complex queries
+   - Implement event sourcing for audit trail
+   - Add read replicas for queries
+   Benefits: Better performance, scalability, audit capability
+   Priority: LOW
+   Estimated Time: 80 hours
+
+6.5 IMPLEMENT HEXAGONAL ARCHITECTURE
+   Location: Core business logic
+   Issue: Business logic mixed with framework code
+   Fix Steps:
+   - Create domain layer (pure Python, no Django)
+   - Implement ports (interfaces)
+   - Create adapters (Django ORM, external APIs)
+   - Separate infrastructure from business logic
+   Structure:
+     backend/
+       domain/
+         entities/
+         use_cases/
+         repositories/ (interfaces)
+       adapters/
+         django_orm/
+         groq_api/
+         email/
+       application/
+         services/
+   Priority: MEDIUM
+   Estimated Time: 100 hours
+
+6.6 ADD GRAPHQL API ALONGSIDE REST
+   Location: New API layer
+   Benefits: Flexible querying, reduced over-fetching
+   Fix Steps:
+   - Install graphene-django
+   - Create GraphQL schema
+   - Implement resolvers
+   - Add DataLoader for N+1 prevention
+   - Provide GraphQL playground
+   Example Schema:
+     type User {
+       id: ID!
+       email: String!
+       documents: [Document!]!
+       scansThisMonth: Int!
+       isPremium: Boolean!
+     }
+     
+     type Query {
+       me: User
+       document(id: ID!): Document
+       documents(limit: Int, offset: Int): [Document!]!
+     }
+   Priority: LOW
+   Estimated Time: 40 hours
+
+6.7 IMPLEMENT WEBHOOK SYSTEM
+   Location: New webhooks app
+   Purpose: Allow users to receive real-time notifications
+   Features:
+   - Webhook registration endpoint
+   - Event subscription management
+   - Retry logic with exponential backoff
+   - Signature verification (HMAC)
+   - Webhook delivery logs
+   Events:
+     - scan.completed
+     - document.created
+     - quota.exceeded
+     - payment.succeeded
+   Priority: MEDIUM
+   Estimated Time: 30 hours
+
+6.8 ADD PLUGIN/EXTENSION SYSTEM
+   Location: New plugins framework
+   Purpose: Allow third-party integrations
+   Features:
+   - Plugin registry
+   - Lifecycle hooks
+   - Sandboxed execution
+   - Version management
+   Potential Plugins:
+     - Grammarly integration
+     - Turnitin connector
+     - Google Docs integration
+     - Microsoft Word add-in
+   Priority: LOW
+   Estimated Time: 60 hours
+
+================================================================================
+SECTION 7: NEW FEATURE ADDITIONS
+================================================================================
+
+7.1 REAL-TIME COLLABORATION (GOOGLE DOCS STYLE)
+   Location: New collaboration app
+   Features:
+   - Multiple users edit same document simultaneously
+   - Live cursor positions
+   - Change tracking
+   - Comments and suggestions
+   - Version history
+   Technology: WebSockets (Django Channels), Operational Transform or CRDT
+   Implementation:
+   - Install django-channels
+   - Implement WebSocket consumers
+   - Add Redis for channel layers
+   - Create collaborative editor frontend
+   Priority: HIGH (Competitive Advantage)
+   Estimated Time: 120 hours
+
+7.2 AI-POWERED WRITING ASSISTANT
+   Location: New ai_assistant app
+   Features:
+   - Grammar and style suggestions (real-time)
+   - Tone adjustment (formal, casual, academic)
+   - Sentence rephrasing suggestions
+   - Vocabulary enhancement
+   - Readability scoring (Flesch-Kincaid, etc.)
+   - Word choice recommendations
+   - Clarity and conciseness improvements
+   AI Models:
+   - GPT-4 via OpenAI API
+   - Claude via Anthropic API
+   - Open-source: LLaMA, Mistral
+   Priority: CRITICAL (Key Differentiator)
+   Estimated Time: 80 hours
+
+7.3 ADVANCED PLAGIARISM DETECTION
+   Location: Enhance plagiarism module
+   New Features:
+   - Cross-language plagiarism detection
+   - Paraphrasing detection (semantic similarity)
+   - Code plagiarism detection
+   - Image plagiarism detection
+   - Deep web and academic database searching
+   - PDF and image-to-text plagiarism
+   Integrations:
+   - Crossref API (academic papers)
+   - arXiv API (preprints)
+   - GitHub API (code repositories)
+   - Google Scholar
+   - Semantic Scholar
+   Priority: CRITICAL (Core Feature)
+   Estimated Time: 100 hours
+
+7.4 CITATION GENERATOR & MANAGER
+   Location: Enhance citations module
+   Features:
+   - Auto-detect citations in text
+   - Generate citations from DOI, ISBN, URL
+   - Support 20+ citation styles
+   - Citation library management
+   - Bibliography auto-generation
+   - Annotated bibliography support
+   - Export to Zotero, Mendeley, EndNote
+   - Browser extension for citation capture
+   - PDF metadata extraction
+   Priority: HIGH
+   Estimated Time: 60 hours
+
+7.5 RESEARCH ASSISTANT
+   Location: New research app
+   Features:
+   - AI-powered research question generation
+   - Automatic literature review
+   - Topic clustering and visualization
+   - Key findings extraction
+   - Research gap identification
+   - Related papers recommendation
+   - Summarization of academic papers
+   - Research timeline creation
+   Priority: HIGH (Unique Feature)
+   Estimated Time: 120 hours
+
+7.6 TEMPLATE LIBRARY
+   Location: New templates app
+   Features:
+   - 100+ academic paper templates
+   - Thesis and dissertation templates
+   - Essay and report templates
+   - Resume and CV templates
+   - Research proposal templates
+   - Grant application templates
+   - Custom template creation
+   - Template marketplace (users can sell)
+   Formats: IEEE, APA, MLA, Chicago, Harvard, Vancouver, etc.
+   Priority: MEDIUM
+   Estimated Time: 40 hours
+
+7.7 PEER REVIEW SYSTEM
+   Location: New peer_review app
+   Features:
+   - Request peer reviews from other users
+   - Anonymous review option
+   - Rubric-based evaluation
+   - Inline comments and suggestions
+   - Review quality scoring
+   - Reviewer reputation system
+   - Payment integration for professional reviews
+   Priority: MEDIUM
+   Estimated Time: 80 hours
+
+7.8 EXPORT TO MULTIPLE FORMATS
+   Location: Enhance document export
+   Formats to Support:
+   - PDF (with proper formatting)
+   - DOCX (Microsoft Word)
+   - LaTeX
+   - HTML
+   - Markdown
+   - EPUB (e-book)
+   - Plain text
+   - RTF
+   Features:
+   - Preserve formatting
+   - Custom styling
+   - Watermarking option
+   - Password protection
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+7.9 MOBILE APPLICATIONS
+   Location: New mobile projects
+   Platforms:
+   - iOS (Swift/SwiftUI or React Native)
+   - Android (Kotlin or React Native)
+   Features:
+   - Full document editor
+   - Voice-to-text dictation
+   - Camera document scanning
+   - Offline mode with sync
+   - Push notifications
+   - Biometric authentication
+   Priority: MEDIUM (Market Expansion)
+   Estimated Time: 300+ hours
+
+7.10 DESKTOP APPLICATIONS
+   Location: New desktop projects
+   Platforms:
+   - Windows, macOS, Linux
+   Technology: Electron or Tauri
+   Features:
+   - Full offline capability
+   - File system integration
+   - System tray icon
+   - Auto-updates
+   - Local caching
+   Priority: LOW
+   Estimated Time: 150 hours
+
+7.11 BROWSER EXTENSIONS
+   Location: New browser-extensions project
+   Browsers: Chrome, Firefox, Safari, Edge
+   Features:
+   - Quick plagiarism check on any webpage
+   - Citation capture from websites
+   - Save articles to library
+   - Highlight and annotate web content
+   - Export selections to documents
+   Priority: MEDIUM
+   Estimated Time: 60 hours
+
+7.12 TEAM COLLABORATION FEATURES
+   Location: New teams app
+   Features:
+   - Team workspaces
+   - Shared document libraries
+   - Team templates
+   - Role-based access control
+   - Activity feed
+   - Team analytics
+   - Centralized billing
+   - SSO integration (SAML, OAuth)
+   Priority: HIGH (Enterprise Market)
+   Estimated Time: 100 hours
+
+7.13 INSTITUTIONAL/ENTERPRISE FEATURES
+   Location: New enterprise app
+   Features:
+   - Institution-wide license management
+   - LMS integration (Canvas, Blackboard, Moodle)
+   - Student roster import
+   - Assignment submission tracking
+   - Academic integrity dashboard
+   - Bulk plagiarism checking
+   - Custom branding (white-label)
+   - On-premise deployment option
+   - LDAP/Active Directory integration
+   - Comprehensive reporting
+   Priority: CRITICAL (Revenue Driver)
+   Estimated Time: 200 hours
+
+7.14 AI DETECTION ENHANCEMENT
+   Location: Enhance ml/ai_detector.py
+   Improvements:
+   - Train custom models on academic writing
+   - Detection for GPT-4, Claude, Gemini, etc.
+   - Confidence scoring per paragraph
+   - Human vs AI heatmap visualization
+   - Distinguish between AI-assisted and fully AI-written
+   - Version detection (which AI model)
+   - False positive reduction
+   Priority: CRITICAL (Trending Feature)
+   Estimated Time: 80 hours
+
+7.15 GRAMMAR AND STYLE CHECKER
+   Location: New grammar app
+   Features:
+   - Real-time grammar checking
+   - Style guide enforcement (AP, Chicago, etc.)
+   - Consistency checking
+   - Punctuation and capitalization
+   - Subject-verb agreement
+   - Sentence structure analysis
+   - Academic writing conventions
+   Integration Options:
+   - LanguageTool API
+   - Grammarly API
+   - Custom NLP models
+   Priority: HIGH
+   Estimated Time: 60 hours
+
+7.16 VOICE-TO-TEXT TRANSCRIPTION
+   Location: New transcription app
+   Features:
+   - Audio file upload and transcription
+   - Real-time voice recording
+   - Multiple language support
+   - Speaker identification
+   - Timestamp generation
+   - Edit and correct transcriptions
+   APIs: AssemblyAI, Deepgram, or Whisper
+   Priority: MEDIUM
+   Estimated Time: 40 hours
+
+7.17 DATA VISUALIZATION & ANALYTICS
+   Location: New analytics app
+   Features:
+   - Writing progress tracking
+   - Productivity metrics
+   - Word count over time graphs
+   - Plagiarism trends
+   - Citation distribution
+   - Readability improvements tracking
+   - Collaboration statistics
+   - Export reports to PDF/Excel
+   Technology: Chart.js, D3.js, or Plotly
+   Priority: MEDIUM
+   Estimated Time: 40 hours
+
+7.18 REFERENCE MANAGEMENT SYSTEM
+   Location: Enhance citations to full reference manager
+   Features:
+   - Personal reference library
+   - Folder organization
+   - Tags and notes
+   - PDF storage and annotation
+   - Collaboration and sharing
+   - Import from Zotero, Mendeley, EndNote
+   - Browser extension for quick save
+   - Duplicate detection
+   - Citation metrics (h-index, impact factor)
+   Priority: HIGH (Competing with Zotero)
+   Estimated Time: 100 hours
+
+7.19 SMART SUGGESTIONS & AUTOCOMPLETE
+   Location: Frontend and backend AI integration
+   Features:
+   - Context-aware autocomplete
+   - Next sentence prediction
+   - Argument completion
+   - Related research suggestions
+   - Citation suggestions based on context
+   - Smart formatting (auto-indent, numbering)
+   Priority: MEDIUM
+   Estimated Time: 60 hours
+
+7.20 MULTI-LANGUAGE SUPPORT
+   Location: Throughout application
+   Languages to Support:
+   - English (default)
+   - Spanish
+   - French
+   - German
+   - Mandarin Chinese
+   - Japanese
+   - Arabic
+   - Portuguese
+   - Russian
+   - Hindi
+   Features:
+   - Translation of UI
+   - Multi-language document support
+   - Cross-language plagiarism detection
+   - Multi-language grammar checking
+   Tools: Django i18n, react-i18next
+   Priority: HIGH (Global Market)
+   Estimated Time: 80 hours
+
+================================================================================
+SECTION 8: TESTING IMPROVEMENTS
+================================================================================
+
+8.1 COMPREHENSIVE UNIT TEST COVERAGE
+   Location: Throughout codebase
+   Current: Minimal or no tests
+   Target: 80%+ code coverage
+   Areas to Test:
+   - All models (methods, properties)
+   - All serializers (validation)
+   - All views (success and error cases)
+   - All services (business logic)
+   - All utilities (helper functions)
+   Tools: pytest, pytest-django, coverage
+   Priority: CRITICAL
+   Estimated Time: 100 hours
+
+8.2 INTEGRATION TESTS
+   Location: backend/tests/integration/
+   Tests to Create:
+   - API endpoint integration tests
+   - File upload workflows
+   - Authentication flows
+   - Plagiarism scan end-to-end
+   - Email sending integration
+   - Payment processing flows
+   - External API integrations
+   Priority: HIGH
+   Estimated Time: 60 hours
+
+8.3 END-TO-END (E2E) TESTS
+   Location: tests/e2e/
+   Technology: Selenium, Playwright, or Cypress
+   Tests to Create:
+   - User registration and login
+   - Document creation workflow
+   - Plagiarism scan complete flow
+   - Citation generation
+   - Profile management
+   - Subscription upgrade
+   Priority: MEDIUM
+   Estimated Time: 40 hours
+
+8.4 PERFORMANCE TESTS
+   Location: tests/performance/
+   Tools: Locust, JMeter, or k6
+   Tests to Create:
+   - API endpoint load testing
+   - Database query performance
+   - File upload stress testing
+   - Concurrent user simulation
+   - Memory leak detection
+   Metrics to Track:
+   - Response times (p50, p95, p99)
+   - Throughput (requests/second)
+   - Error rates
+   - Resource utilization
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+8.5 SECURITY TESTS
+   Location: tests/security/
+   Tests to Create:
+   - SQL injection attempts
+   - XSS vulnerability testing
+   - CSRF protection verification
+   - Authentication bypass attempts
+   - Authorization testing
+   - Rate limit bypass attempts
+   - File upload security
+   Tools: OWASP ZAP, Bandit, Safety
+   Priority: CRITICAL
+   Estimated Time: 40 hours
+
+8.6 API CONTRACT TESTING
+   Location: tests/contracts/
+   Technology: Pact or OpenAPI validation
+   Purpose: Ensure API compatibility between versions
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+8.7 CHAOS ENGINEERING TESTS
+   Location: tests/chaos/
+   Tools: Chaos Monkey, Gremlin
+   Tests to Create:
+   - Database connection failures
+   - Redis unavailability
+   - External API timeouts
+   - High memory scenarios
+   - Network latency simulation
+   Priority: LOW
+   Estimated Time: 30 hours
+
+8.8 ACCESSIBILITY TESTING
+   Location: Frontend tests
+   Tools: axe-core, Pa11y, Lighthouse
+   Tests to Create:
+   - Keyboard navigation
+   - Screen reader compatibility
+   - Color contrast ratios
+   - ARIA labels
+   - Focus management
+   Target: WCAG 2.1 AA compliance
+   Priority: MEDIUM
+   Estimated Time: 30 hours
+
+8.9 CONTINUOUS TESTING IN CI/CD
+   Location: .github/workflows/
+   Improvements:
+   - Run tests on every PR
+   - Parallel test execution
+   - Test result reporting
+   - Coverage reports
+   - Failed test screenshots
+   - Performance benchmarking
+   Priority: HIGH
+   Estimated Time: 10 hours
+
+8.10 MUTATION TESTING
+   Location: Test quality verification
+   Tool: mutmut
+   Purpose: Test the quality of tests themselves
+   Priority: LOW
+   Estimated Time: 20 hours
+
+================================================================================
+SECTION 9: DOCUMENTATION NEEDS
+================================================================================
+
+9.1 CREATE COMPREHENSIVE README.md
+   Location: PROJECT-02/README.md
+   Contents:
+   - Project overview and description
+   - Key features list
+   - Technology stack
+   - Prerequisites
+   - Installation instructions
+   - Configuration guide
+   - Running locally
+   - Running tests
+   - Deployment guide
+   - Contributing guidelines
+   - License information
+   - Screenshots/demos
+   - Links to documentation
+   Priority: CRITICAL
+   Estimated Time: 4 hours
+
+9.2 API DOCUMENTATION
+   Location: docs/api/
+   Tools: drf-spectacular (OpenAPI/Swagger)
+   Features:
+   - Interactive API explorer
+   - Request/response examples
+   - Authentication guide
+   - Error code reference
+   - Rate limiting details
+   - Versioning information
+   - Code samples in multiple languages (Python, JavaScript, cURL)
+   Priority: CRITICAL
+   Estimated Time: 20 hours
+
+9.3 USER DOCUMENTATION
+   Location: docs/user-guide/
+   Contents:
+   - Getting started guide
+   - Feature tutorials
+   - FAQ section
+   - Troubleshooting guide
+   - Best practices
+   - Video tutorials
+   - Keyboard shortcuts
+   - Tips and tricks
+   Platform: GitBook, Docusaurus, or MkDocs
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+9.4 DEVELOPER DOCUMENTATION
+   Location: docs/developers/
+   Contents:
+   - Architecture overview
+   - Code structure explanation
+   - Database schema diagrams
+   - API design principles
+   - Contributing guide
+   - Code style guide
+   - Testing guidelines
+   - Deployment procedures
+   - Debugging tips
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+9.5 CODE DOCUMENTATION (DOCSTRINGS)
+   Location: Throughout codebase
+   Standard: Google-style or NumPy-style docstrings
+   Tools: Sphinx for generation
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+9.6 ARCHITECTURE DECISION RECORDS (ADRs)
+   Location: docs/adr/
+   Purpose: Document significant architectural decisions
+   Format: Markdown files (MADR template)
+   Examples:
+   - Why Django over FastAPI
+   - Why PostgreSQL over MongoDB
+   - Why Celery for async tasks
+   - JWT vs Session authentication
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+9.7 DEPLOYMENT DOCUMENTATION
+   Location: docs/deployment/
+   Contents:
+   - Docker deployment
+   - Kubernetes deployment
+   - AWS deployment guide
+   - Azure deployment guide
+   - GCP deployment guide
+   - Environment variables reference
+   - Scaling guide
+   - Backup and recovery
+   - Monitoring setup
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+9.8 SECURITY DOCUMENTATION
+   Location: docs/security/
+   Contents:
+   - Security best practices
+   - Authentication flows
+   - Authorization model
+   - Data encryption
+   - Vulnerability disclosure policy
+   - Security checklist
+   - Compliance documentation (GDPR, FERPA, COPPA)
+   Priority: HIGH
+   Estimated Time: 15 hours
+
+9.9 CHANGELOG AND RELEASE NOTES
+   Location: CHANGELOG.md
+   Format: Keep a Changelog standard
+   Include:
+   - Version numbers (semantic versioning)
+   - Release dates
+   - Added features
+   - Changed features
+   - Deprecated features
+   - Removed features
+   - Fixed bugs
+   - Security fixes
+   Priority: MEDIUM
+   Estimated Time: Ongoing
+
+9.10 ONBOARDING DOCUMENTATION
+   Location: docs/onboarding/
+   For: New team members
+   Contents:
+   - Development environment setup
+   - Project walkthrough
+   - Key concepts
+   - Common tasks
+   - Who to ask for help
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+================================================================================
+SECTION 10: DEPLOYMENT & DEVOPS
+================================================================================
+
+10.1 KUBERNETES DEPLOYMENT
+   Location: k8s/ directory
+   Files to Create:
+   - deployment.yaml (application pods)
+   - service.yaml (load balancer)
+   - ingress.yaml (routing)
+   - configmap.yaml (configuration)
+   - secrets.yaml (sensitive data)
+   - hpa.yaml (horizontal pod autoscaling)
+   - pvc.yaml (persistent volumes)
+   Features:
+   - Auto-scaling based on CPU/memory
+   - Rolling updates with zero downtime
+   - Health checks
+   - Resource limits
+   - Multiple environments (dev, staging, prod)
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+10.2 DOCKER OPTIMIZATION
+   Location: backend/Dockerfile
+   Improvements:
+   - Multi-stage builds (reduce image size)
+   - Use Alpine Linux base
+   - Layer caching optimization
+   - Security scanning (Trivy, Snyk)
+   - Non-root user
+   - Health check instruction
+   - Proper .dockerignore
+   Example:
+     FROM python:3.11-alpine AS builder
+     WORKDIR /app
+     COPY requirements.txt .
+     RUN pip install --user --no-cache-dir -r requirements.txt
+     
+     FROM python:3.11-alpine
+     WORKDIR /app
+     COPY --from=builder /root/.local /root/.local
+     COPY . .
+     USER nobody
+     CMD ["gunicorn", "config.wsgi:application"]
+   Priority: MEDIUM
+   Estimated Time: 4 hours
+
+10.3 CI/CD PIPELINE ENHANCEMENT
+   Location: .github/workflows/ci.yml
+   Improvements Needed:
+   - Automated testing on PR
+   - Code quality checks (SonarQube)
+   - Security scanning
+   - Docker image building
+   - Automatic deployment to staging
+   - Manual approval for production
+   - Rollback capability
+   - Slack/Discord notifications
+   Stages:
+     1. Lint and format check
+     2. Run unit tests
+     3. Run integration tests
+     4. Security scan
+     5. Build Docker image
+     6. Push to registry
+     7. Deploy to staging
+     8. Run E2E tests
+     9. Deploy to production (manual)
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+10.4 INFRASTRUCTURE AS CODE
+   Location: terraform/ or pulumi/
+   Tools: Terraform, Pulumi, or AWS CDK
+   Resources to Manage:
+   - VPC and networking
+   - RDS (PostgreSQL)
+   - ElastiCache (Redis)
+   - S3 buckets
+   - CloudFront CDN
+   - Load balancers
+   - Auto-scaling groups
+   - IAM roles and policies
+   - CloudWatch alarms
+   Benefits: Reproducible infrastructure, version control
+   Priority: MEDIUM
+   Estimated Time: 40 hours
+
+10.5 SECRETS MANAGEMENT
+   Location: Environment configuration
+   Current: .env files (insecure)
+   Solutions:
+   - AWS Secrets Manager
+   - HashiCorp Vault
+   - Azure Key Vault
+   - GCP Secret Manager
+   Implementation:
+   - Store all secrets in vault
+   - Rotate secrets automatically
+   - Audit secret access
+   - Use IAM for access control
+   Priority: CRITICAL
+   Estimated Time: 15 hours
+
+10.6 BACKUP AND DISASTER RECOVERY
+   Location: Ops procedures
+   Strategies:
+   - Automated daily database backups
+   - Point-in-time recovery (PITR)
+   - Backup to multiple regions
+   - Regular backup testing
+   - Document recovery procedures
+   - RTO and RPO targets defined
+   - User uploaded files backup (S3 versioning)
+   Tools: AWS Backup, custom scripts
+   Priority: CRITICAL
+   Estimated Time: 20 hours
+
+10.7 BLUE-GREEN DEPLOYMENT
+   Location: Deployment strategy
+   Benefits: Zero-downtime deployments, easy rollback
+   Implementation:
+   - Two identical production environments
+   - Load balancer switches traffic
+   - Old version kept for rollback
+   Priority: MEDIUM
+   Estimated Time: 30 hours
+
+10.8 AUTOMATED DATABASE MIGRATIONS
+   Location: CI/CD pipeline
+   Improvements:
+   - Test migrations on staging first
+   - Backward-compatible migrations
+   - Migration rollback procedures
+   - Data migration testing
+   - Zero-downtime migration strategy
+   Priority: HIGH
+   Estimated Time: 10 hours
+
+10.9 CONTAINER ORCHESTRATION
+   Location: Production infrastructure
+   Options:
+   - AWS ECS/EKS
+   - Google GKE
+   - Azure AKS
+   - Self-managed Kubernetes
+   Features:
+   - Service discovery
+   - Load balancing
+   - Auto-scaling
+   - Self-healing
+   - Rolling updates
+   Priority: HIGH
+   Estimated Time: 60 hours
+
+10.10 ENVIRONMENT MANAGEMENT
+   Environments to Maintain:
+   - Development (local)
+   - Staging (pre-production)
+   - Production
+   - Demo (for sales)
+   - Testing (for QA)
+   Each with:
+   - Separate databases
+   - Separate secrets
+   - Different resource limits
+   - Environment-specific configs
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+================================================================================
+SECTION 11: MONITORING & OBSERVABILITY
+================================================================================
+
+11.1 APPLICATION PERFORMANCE MONITORING (APM)
+   Location: Integration with backend
+   Tools: New Relic, DataDog, or Elastic APM
+   Metrics to Track:
+   - Request/response times
+   - Error rates
+   - Throughput
+   - Database query performance
+   - External API call times
+   - Memory usage
+   - CPU usage
+   - Celery task duration
+   Priority: CRITICAL
+   Estimated Time: 10 hours
+
+11.2 CENTRALIZED LOGGING
+   Location: Logging infrastructure
+   Stack: ELK (Elasticsearch, Logstash, Kibana) or Loki
+   Log Levels:
+   - DEBUG (development only)
+   - INFO (normal operations)
+   - WARNING (potential issues)
+   - ERROR (errors that need attention)
+   - CRITICAL (system failures)
+   Features:
+   - Structured logging (JSON format)
+   - Request ID tracking
+   - User ID tracking
+   - Log aggregation from all services
+   - Full-text search
+   - Log retention policy
+   - Alerting on error patterns
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+11.3 ERROR TRACKING
+   Location: Integration with Sentry (already configured)
+   Enhancements:
+   - Add context to errors (user, request, breadcrumbs)
+   - Configure error grouping
+   - Set up alerting rules
+   - Track error trends
+   - Monitor error resolution time
+   - Performance monitoring
+   Priority: HIGH
+   Estimated Time: 5 hours
+
+11.4 REAL-TIME METRICS DASHBOARD
+   Location: metrics/ app or external dashboard
+   Tools: Grafana, Prometheus
+   Dashboards:
+   - System health overview
+   - API performance metrics
+   - Database metrics
+   - Cache hit rates
+   - Celery queue status
+   - User activity metrics
+   - Business metrics (scans/day, new users)
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+11.5 UPTIME MONITORING
+   Location: External monitoring service
+   Tools: UptimeRobot, Pingdom, or StatusCake
+   Checks:
+   - Website availability
+   - API endpoint health
+   - SSL certificate expiration
+   - DNS resolution
+   - Response time monitoring
+   - Multi-region checks
+   Alert Channels: Email, SMS, Slack, PagerDuty
+   Priority: CRITICAL
+   Estimated Time: 4 hours
+
+11.6 BUSINESS METRICS TRACKING
+   Location: analytics/ app
+   Metrics:
+   - Daily/monthly active users (DAU/MAU)
+   - New registrations
+   - Conversion rates (free to premium)
+   - Churn rate
+   - Average scans per user
+   - Feature usage statistics
+   - Revenue metrics
+   - Customer lifetime value (CLV)
+   Tools: Mixpanel, Amplitude, or custom analytics
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+11.7 ALERTING SYSTEM
+   Location: Monitoring infrastructure
+   Alerts to Configure:
+   - High error rate (>5%)
+   - Slow response time (>2s p95)
+   - Database connection failures
+   - Redis unavailable
+   - Disk space >80%
+   - Memory usage >85%
+   - SSL certificate expiring soon
+   - Failed background jobs
+   - Unusual traffic patterns
+   Channels: PagerDuty, Opsgenie, Slack
+   Priority: CRITICAL
+   Estimated Time: 10 hours
+
+11.8 DISTRIBUTED TRACING
+   Location: Microservices (future)
+   Tools: Jaeger, Zipkin, or AWS X-Ray
+   Purpose: Track requests across services
+   Priority: LOW (when microservices implemented)
+   Estimated Time: 20 hours
+
+11.9 SYNTHETIC MONITORING
+   Location: External monitoring
+   Purpose: Simulate user journeys
+   Scenarios:
+   - User registration flow
+   - Document upload and scan
+   - Login and authentication
+   - API endpoint availability
+   Tools: Checkly, Datadog Synthetics
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+11.10 AUDIT LOGGING
+   Location: New audit_log app
+   Events to Log:
+   - User login/logout
+   - Password changes
+   - Email changes
+   - Permission changes
+   - Document creation/deletion
+   - Subscription changes
+   - Admin actions
+   - API key usage
+   - Data exports
+   Storage: Append-only log, immutable
+   Retention: 7 years (compliance requirement)
+   Priority: HIGH (Compliance/Security)
+   Estimated Time: 20 hours
+
+================================================================================
+SECTION 12: DATABASE OPTIMIZATIONS
+================================================================================
+
+12.1 ADD MISSING INDEXES
+   Already Identified:
+   - Citation.doi (db_index=True)
+   - Document.created_at (for ordering)
+   - PlagiarismCheck.status (filtering)
+   - User.email (already unique)
+   Additional Composite Indexes:
+   - (user_id, created_at) on Document
+   - (user_id, status) on PlagiarismCheck
+   - (document_id, created_at) on Citation
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+12.2 IMPLEMENT READ REPLICAS
+   Location: Database architecture
+   Purpose: Separate read and write operations
+   Implementation:
+   - Configure Django database routing
+   - Read queries go to replicas
+   - Write queries go to primary
+   - Automatic failover
+   Benefits: Better performance, fault tolerance
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+12.3 DATABASE QUERY OPTIMIZATION
+   Location: Throughout ORM usage
+   Actions:
+   - Use select_related() for foreign keys
+   - Use prefetch_related() for many-to-many
+   - Avoid N+1 queries
+   - Use only() and defer() to limit fields
+   - Use database functions (annotate, aggregate)
+   - Add query analysis with django-silk
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+12.4 IMPLEMENT DATABASE PARTITIONING
+   Location: Large tables
+   Tables to Partition:
+   - PlagiarismCheck (by created_at month)
+   - AuditLog (by created_at month)
+   - Document (by user_id ranges)
+   Benefits: Better query performance, easier archival
+   Priority: LOW
+   Estimated Time: 40 hours
+
+12.5 ADD FULL-TEXT SEARCH
+   Location: Document content searching
+   Options:
+   - PostgreSQL Full-Text Search
+   - Elasticsearch
+   - Apache Solr
+   Features:
+   - Fuzzy matching
+   - Relevance scoring
+   - Faceted search
+   - Highlighting
+   - Autocomplete
+   Priority: MEDIUM
+   Estimated Time: 30 hours
+
+12.6 IMPLEMENT DATA ARCHIVAL
+   Location: Archive old data
+   Strategy:
+   - Move data older than 2 years to archive tables
+   - Keep archive in separate database
+   - Provide UI to search archives
+   - Implement restore functionality
+   Tables to Archive:
+   - Old documents
+   - Old plagiarism scans
+   - Old audit logs
+   Priority: LOW
+   Estimated Time: 30 hours
+
+12.7 ADD DATABASE CONNECTION POOLING
+   Already mentioned in Section 3.7
+   Tools: PgBouncer or django-db-geventpool
+   Priority: MEDIUM
+   Estimated Time: 2 hours
+
+12.8 OPTIMIZE CELERY TASK QUERIES
+   Location: Backend tasks
+   Issues: Tasks perform inefficient queries
+   Fix: Use bulk operations, prefetching
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+12.9 IMPLEMENT MATERIALIZED VIEWS
+   Location: Complex analytical queries
+   Use Cases:
+   - User statistics dashboard
+   - System-wide metrics
+   - Reporting queries
+   Refresh: Scheduled or on-demand
+   Priority: LOW
+   Estimated Time: 20 hours
+
+12.10 DATABASE MONITORING
+   Tools: pgAdmin, pgBadger, or AWS RDS Performance Insights
+   Metrics:
+   - Slow queries
+   - Connection pool usage
+   - Cache hit ratio
+   - Index usage
+   - Table bloat
+   - Replication lag
+   Priority: HIGH
+   Estimated Time: 10 hours
+
+================================================================================
+SECTION 13: API IMPROVEMENTS
+================================================================================
+
+13.1 IMPLEMENT API VERSIONING
+   Location: URLs and views
+   Strategy: URL versioning (/api/v1/, /api/v2/)
+   Implementation:
+   - Create v1 namespace for current API
+   - Deprecation policy (6 months notice)
+   - Versioned serializers
+   - API changelog
+   Priority: HIGH
+   Estimated Time: 15 hours
+
+13.2 ADD RATE LIMITING PER ENDPOINT
+   Location: API views
+   Already partially configured, needs:
+   - Different limits per tier (free vs premium)
+   - Per-endpoint custom limits
+   - Rate limit headers in response
+   - Clear error messages when exceeded
+   Example Limits:
+     - Authentication: 5/minute
+     - Plagiarism scan: 10/hour (free), unlimited (premium)
+     - Document upload: 20/hour
+     - API key endpoints: 1000/hour
+   Priority: HIGH
+   Estimated Time: 10 hours
+
+13.3 IMPLEMENT PAGINATION FOR ALL LIST ENDPOINTS
+   Location: All list views
+   Current: Some endpoints lack pagination
+   Implementation:
+   - Use cursor pagination for large datasets
+   - Add page size limit (max 100)
+   - Include pagination metadata in response
+   - Support both offset and cursor pagination
+   Priority: HIGH
+   Estimated Time: 8 hours
+
+13.4 ADD FILTERING, SORTING, AND SEARCHING
+   Location: List endpoints
+   Library: django-filter
+   Features:
+   - Filter by date range
+   - Filter by status
+   - Search by text
+   - Sort by multiple fields
+   - Complex query operators (gt, lt, in, etc.)
+   Example: /api/v1/documents/?status=draft&created_after=2024-01-01&sort=-created_at
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+13.5 IMPLEMENT FIELD SELECTION (SPARSE FIELDSETS)
+   Location: API serializers
+   Feature: Allow clients to request specific fields
+   Example: /api/v1/documents/?fields=id,title,created_at
+   Benefits: Reduced payload size, faster responses
+   Priority: LOW
+   Estimated Time: 10 hours
+
+13.6 ADD BULK OPERATIONS
+   Location: New bulk endpoints
+   Operations:
+   - Bulk document creation
+   - Bulk delete
+   - Bulk status update
+   - Batch plagiarism scanning
+   Limits: Max 100 items per request
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+13.7 IMPLEMENT ETAG AND CONDITIONAL REQUESTS
+   Location: API middleware
+   Features:
+   - ETag header for caching
+   - If-None-Match support (304 responses)
+   - If-Modified-Since support
+   - Optimistic concurrency control
+   Priority: LOW
+   Estimated Time: 10 hours
+
+13.8 ADD HYPERMEDIA (HATEOAS)
+   Location: API responses
+   Feature: Include links to related resources
+   Example Response:
+     {
+       "id": 1,
+       "title": "My Document",
+       "_links": {
+         "self": "/api/v1/documents/1/",
+         "scans": "/api/v1/documents/1/scans/",
+         "citations": "/api/v1/documents/1/citations/"
+       }
+     }
+   Priority: LOW
+   Estimated Time: 15 hours
+
+13.9 IMPLEMENT API KEY MANAGEMENT
+   Location: New api_keys app
+   Features:
+   - Generate API keys
+   - Revoke keys
+   - Key expiration
+   - Key scoping (permissions)
+   - Usage tracking per key
+   - Rotate keys
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+13.10 ADD ASYNC API ENDPOINTS
+   Location: Long-running operations
+   Pattern: Return job ID immediately, poll for status
+   Endpoints:
+   - POST /api/v1/scans/ → Returns job_id
+   - GET /api/v1/jobs/{job_id}/ → Returns status
+   - WebSocket for real-time updates
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+13.11 IMPLEMENT REQUEST/RESPONSE COMPRESSION
+   Location: Middleware
+   Already mentioned in Section 3.9
+   Priority: LOW
+   Estimated Time: 1 hour
+
+13.12 ADD CORS PREFLIGHT CACHING
+   Location: CORS configuration
+   Feature: Allow browsers to cache preflight responses
+   Configuration:
+     CORS_PREFLIGHT_MAX_AGE = 86400  # 24 hours
+   Priority: LOW
+   Estimated Time: 5 minutes
+
+================================================================================
+SECTION 14: FRONTEND ENHANCEMENTS (IF APPLICABLE)
+================================================================================
+
+14.1 MODERN UI FRAMEWORK
+   Current: Unknown (possibly separate frontend)
+   Recommendations:
+   - React with TypeScript
+   - Vue 3 with Composition API
+   - Svelte
+   - Next.js (React with SSR)
+   Priority: N/A (depends on current stack)
+
+14.2 RICH TEXT EDITOR
+   Location: Document editing
+   Options:
+   - TipTap (modern, extensible)
+   - ProseMirror (powerful, complex)
+   - Quill (simple, lightweight)
+   - Draft.js (React-specific)
+   Features:
+   - Markdown support
+   - Collaborative editing
+   - Version history
+   - Comments and suggestions
+   - Export to multiple formats
+   Priority: CRITICAL
+   Estimated Time: 60 hours
+
+14.3 REAL-TIME COLLABORATION UI
+   Location: Document editor
+   Features:
+   - Live cursor positions with user avatars
+   - Real-time text updates
+   - Conflict resolution
+   - User presence indicators
+   - Chat sidebar
+   Technology: WebSockets, Yjs or Automerge (CRDT)
+   Priority: HIGH
+   Estimated Time: 80 hours
+
+14.4 PROGRESSIVE WEB APP (PWA)
+   Location: Frontend build configuration
+   Features:
+   - Offline functionality
+   - Install to home screen
+   - Push notifications
+   - Background sync
+   - App-like experience
+   Files: manifest.json, service-worker.js
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+14.5 DARK MODE
+   Location: UI theming
+   Implementation:
+   - CSS variables for colors
+   - Toggle in user settings
+   - Persist preference
+   - Respect system preference
+   Priority: LOW
+   Estimated Time: 10 hours
+
+14.6 ACCESSIBILITY (A11Y) IMPROVEMENTS
+   Location: Throughout frontend
+   Features:
+   - Semantic HTML
+   - ARIA labels
+   - Keyboard navigation
+   - Focus indicators
+   - Screen reader support
+   - Color contrast (WCAG AA)
+   - Alt text for images
+   - Captions for videos
+   Target: WCAG 2.1 AA compliance
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+14.7 PERFORMANCE OPTIMIZATIONS
+   Location: Frontend build and code
+   Optimizations:
+   - Code splitting
+   - Lazy loading routes
+   - Image optimization
+   - Tree shaking
+   - Minification and compression
+   - CDN for static assets
+   - Browser caching
+   - Prefetching critical resources
+   Tools: Webpack, Vite, or Turbopack
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+14.8 RESPONSIVE DESIGN
+   Location: All UI components
+   Breakpoints:
+   - Mobile: <640px
+   - Tablet: 640-1024px
+   - Desktop: >1024px
+   Features:
+   - Mobile-first approach
+   - Touch-friendly interfaces
+   - Adaptive layouts
+   Priority: CRITICAL
+   Estimated Time: 50 hours
+
+14.9 INTERNATIONALIZATION (i18n)
+   Location: Frontend translations
+   Library: react-i18next or vue-i18n
+   Languages: (Same as Section 7.20)
+   Features:
+   - Language selector
+   - Locale-specific formatting (dates, numbers)
+   - RTL support (Arabic, Hebrew)
+   - Translation management
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+14.10 ERROR BOUNDARIES AND FALLBACKS
+   Location: React components
+   Features:
+   - Catch JavaScript errors
+   - Show fallback UI
+   - Report errors to Sentry
+   - Retry mechanism
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+14.11 LOADING STATES AND SKELETONS
+   Location: All data-fetching components
+   Features:
+   - Skeleton screens
+   - Loading spinners
+   - Progress indicators
+   - Optimistic updates
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+14.12 STATE MANAGEMENT
+   Location: Frontend architecture
+   Options:
+   - Redux Toolkit (React)
+   - Zustand (React, simpler)
+   - Pinia (Vue)
+   - XState (state machines)
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+================================================================================
+SECTION 15: SECURITY HARDENING
+================================================================================
+
+15.1 IMPLEMENT CONTENT SECURITY POLICY (CSP)
+   Location: Security middleware
+   Already mentioned in Section 1
+   Policy:
+     Content-Security-Policy: 
+       default-src 'self';
+       script-src 'self' 'unsafe-inline' cdn.example.com;
+       style-src 'self' 'unsafe-inline';
+       img-src 'self' data: https:;
+       font-src 'self';
+       connect-src 'self' api.example.com;
+       frame-ancestors 'none';
+   Priority: CRITICAL
+   Estimated Time: 4 hours
+
+15.2 IMPLEMENT SUBRESOURCE INTEGRITY (SRI)
+   Location: HTML templates
+   Purpose: Verify external resources haven't been tampered
+   Example:
+     <script src="https://cdn.example.com/lib.js" 
+             integrity="sha384-..." 
+             crossorigin="anonymous"></script>
+   Priority: MEDIUM
+   Estimated Time: 2 hours
+
+15.3 ADD SECURITY HEADERS
+   Location: Middleware or nginx config
+   Headers to Add (some already exist):
+   - X-Content-Type-Options: nosniff
+   - X-Frame-Options: DENY
+   - X-XSS-Protection: 1; mode=block
+   - Referrer-Policy: strict-origin-when-cross-origin
+   - Permissions-Policy: geolocation=(), microphone=()
+   - Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+15.4 IMPLEMENT 2FA/MFA
+   Location: accounts app
+   Methods:
+   - TOTP (Time-based One-Time Password) - Google Authenticator
+   - SMS codes (Twilio)
+   - Email codes (already partially implemented)
+   - Backup codes
+   - Hardware keys (WebAuthn/FIDO2)
+   Library: django-otp or django-allauth
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+15.5 IMPLEMENT SESSION MANAGEMENT
+   Location: Authentication system
+   Features:
+   - View active sessions
+   - Revoke specific sessions
+   - Logout from all devices
+   - Session activity logging
+   - Device fingerprinting
+   - Geolocation tracking
+   - Suspicious activity alerts
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+15.6 ADD CAPTCHA FOR PUBLIC ENDPOINTS
+   Location: Registration, login, contact forms
+   Options:
+   - reCAPTCHA v3 (invisible)
+   - hCaptcha (privacy-focused)
+   - Turnstile (Cloudflare)
+   Endpoints:
+   - Registration
+   - Login (after failed attempts)
+   - Password reset
+   - Contact form
+   Priority: HIGH
+   Estimated Time: 6 hours
+
+15.7 IMPLEMENT IP WHITELISTING/BLACKLISTING
+   Location: Middleware
+   Features:
+   - Block known malicious IPs
+   - Whitelist for API access
+   - Rate limiting per IP
+   - Automatic blocking on suspicious activity
+   - Admin interface for management
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+15.8 ADD DEPENDENCY SCANNING IN CI/CD
+   Location: CI pipeline
+   Already mentioned in Section 5
+   Tools: Snyk, Dependabot, pip-audit
+   Priority: HIGH
+   Estimated Time: 2 hours
+
+15.9 IMPLEMENT SECURITY AUDIT LOGGING
+   Location: Audit log system
+   Already mentioned in Section 11.10
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+15.10 ADD PENETRATION TESTING
+   Location: Security procedures
+   Activities:
+   - Hire external security firm
+   - Regular pen testing (quarterly)
+   - Bug bounty program
+   - Vulnerability disclosure policy
+   - Security scorecard
+   Priority: MEDIUM
+   Estimated Time: Ongoing
+
+15.11 IMPLEMENT DATA ENCRYPTION
+   Location: Database and storage
+   Features:
+   - Database encryption at rest (AWS RDS)
+   - Field-level encryption for sensitive data
+   - TLS 1.3 for data in transit
+   - Encrypted backups
+   - Key rotation policy
+   Library: django-encrypted-model-fields
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+15.12 SECURE FILE UPLOAD HANDLING
+   Location: File upload views
+   Already mentioned in Section 1
+   Additional: Antivirus scanning with ClamAV
+   Priority: HIGH
+   Estimated Time: 10 hours
+
+================================================================================
+SECTION 16: ACCESSIBILITY IMPROVEMENTS
+================================================================================
+
+16.1 WCAG 2.1 AA COMPLIANCE
+   Location: Throughout application
+   Requirements:
+   - Perceivable: Text alternatives, captions, adaptable
+   - Operable: Keyboard accessible, enough time, navigable
+   - Understandable: Readable, predictable, input assistance
+   - Robust: Compatible with assistive technologies
+   Priority: HIGH (Legal requirement in many jurisdictions)
+   Estimated Time: 60 hours
+
+16.2 KEYBOARD NAVIGATION
+   Location: All interactive elements
+   Features:
+   - Tab order logical
+   - Focus indicators visible
+   - Skip navigation links
+   - Keyboard shortcuts documented
+   - No keyboard traps
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+16.3 SCREEN READER SUPPORT
+   Location: All pages
+   Features:
+   - Semantic HTML
+   - ARIA landmarks
+   - ARIA labels for icons
+   - ARIA live regions for dynamic content
+   - Image alt text
+   - Form labels
+   Testing: NVDA, JAWS, VoiceOver
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+16.4 COLOR CONTRAST
+   Location: UI design
+   Requirement: 4.5:1 for normal text, 3:1 for large text
+   Tools: Chrome DevTools, axe DevTools
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+16.5 FOCUS MANAGEMENT
+   Location: Dynamic content
+   Features:
+   - Focus moves logically after actions
+   - Focus trapped in modals
+   - Focus restored after modal close
+   - No auto-focus on page load (unless necessary)
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+16.6 CAPTIONS AND TRANSCRIPTS
+   Location: Video/audio content
+   Features:
+   - Closed captions for videos
+   - Transcripts for audio
+   - Audio descriptions for visual content
+   Priority: LOW (if applicable)
+   Estimated Time: Variable
+
+16.7 ACCESSIBLE FORMS
+   Location: All forms
+   Features:
+   - Associated labels
+   - Error identification
+   - Error suggestions
+   - Required field indication
+   - Fieldset and legend for groups
+   Priority: HIGH
+   Estimated Time: 15 hours
+
+================================================================================
+SECTION 17: SCALABILITY ENHANCEMENTS
+================================================================================
+
+17.1 HORIZONTAL SCALING
+   Location: Infrastructure
+   Features:
+   - Stateless application design
+   - Load balancer (AWS ALB, nginx)
+   - Multiple application instances
+   - Session storage in Redis (not local)
+   - Sticky sessions if needed
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+17.2 DATABASE SHARDING
+   Location: Database architecture
+   Strategy: Shard by user_id or geographic region
+   When: After reaching 10M+ users or 1TB+ data
+   Priority: LOW (Future)
+   Estimated Time: 200+ hours
+
+17.3 CACHING STRATEGY
+   Location: Throughout application
+   Already partially implemented, enhancements:
+   - Redis for session cache
+   - Memcached for query results
+   - CDN for static assets
+   - Browser caching headers
+   - API response caching
+   - Template fragment caching
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+17.4 ASYNC TASK PROCESSING
+   Location: Celery tasks
+   Already implemented, optimizations:
+   - Priority queues
+   - Task routing
+   - Rate limiting
+   - Retry strategies
+   - Task chaining
+   - Monitoring with Flower
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+17.5 CDN IMPLEMENTATION
+   Location: Static and media files
+   Already mentioned in Section 3.8
+   Providers: CloudFront, Cloudflare, Fastly
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+17.6 MESSAGE QUEUE SCALING
+   Location: Celery broker
+   Features:
+   - Redis cluster for high availability
+   - Multiple broker instances
+   - Queue monitoring
+   - Dead letter queues
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+17.7 AUTO-SCALING POLICIES
+   Location: Cloud infrastructure
+   Triggers:
+   - CPU usage >70%
+   - Memory usage >80%
+   - Request queue length
+   - Custom metrics (scans/minute)
+   Scale Up/Down: Based on metrics
+   Priority: HIGH
+   Estimated Time: 10 hours
+
+17.8 GEOGRAPHIC DISTRIBUTION
+   Location: Multi-region deployment
+   Regions:
+   - US East (primary)
+   - US West
+   - EU (GDPR compliance)
+   - Asia Pacific
+   Features:
+   - Geo-routing
+   - Regional databases
+   - Data replication
+   - Compliance with data residency
+   Priority: LOW (Future)
+   Estimated Time: 150+ hours
+
+17.9 SERVERLESS COMPONENTS
+   Location: Specific functions
+   Use Cases:
+   - Image processing (AWS Lambda)
+   - PDF generation (Lambda)
+   - Scheduled tasks (Lambda + EventBridge)
+   - API Gateway + Lambda for specific endpoints
+   Benefits: Pay per use, auto-scaling
+   Priority: LOW
+   Estimated Time: 40 hours
+
+17.10 QUEUE MANAGEMENT
+   Location: Task queues
+   Features:
+   - Priority queues (high, normal, low)
+   - Queue length monitoring
+   - Worker auto-scaling based on queue size
+   - Dead letter queue handling
+   Priority: MEDIUM
+   Estimated Time: 10 hours
+
+================================================================================
+SECTION 18: USER EXPERIENCE IMPROVEMENTS
+================================================================================
+
+18.1 ONBOARDING FLOW
+   Location: New user experience
+   Features:
+   - Interactive product tour
+   - Welcome wizard
+   - Sample document/template
+   - Feature highlights
+   - Progress checklist
+   - Contextual tooltips
+   - Video tutorials
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+18.2 SMART NOTIFICATIONS
+   Location: Notification system
+   Types:
+   - In-app notifications
+   - Email notifications (configurable)
+   - Push notifications (web/mobile)
+   - Slack/Discord webhooks
+   Events:
+   - Scan completed
+   - Collaboration invite
+   - Quota warning
+   - Document shared
+   - Comment on document
+   - Subscription expiring
+   Features:
+   - Notification preferences
+   - Digest mode (daily/weekly)
+   - Mute/unmute
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+18.3 SEARCH FUNCTIONALITY
+   Location: Global search
+   Features:
+   - Full-text search across documents
+   - Search history
+   - Search suggestions
+   - Filters (date, type, author)
+   - Saved searches
+   - Keyboard shortcut (Cmd+K / Ctrl+K)
+   Technology: Elasticsearch or Algolia
+   Priority: HIGH
+   Estimated Time: 40 hours
+
+18.4 KEYBOARD SHORTCUTS
+   Location: Throughout application
+   Shortcuts:
+   - Cmd/Ctrl + S: Save
+   - Cmd/Ctrl + K: Search
+   - Cmd/Ctrl + /: Show shortcuts
+   - Cmd/Ctrl + N: New document
+   - Esc: Close modal
+   - Tab/Shift+Tab: Navigate
+   Feature: Customizable shortcuts
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+18.5 UNDO/REDO FUNCTIONALITY
+   Location: Document editor
+   Features:
+   - Full undo/redo history
+   - Granular undo (character, word, sentence)
+   - Undo tree visualization
+   - Keyboard shortcuts (Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z)
+   Priority: HIGH
+   Estimated Time: 20 hours
+
+18.6 AUTO-SAVE AND SYNC
+   Location: Document editor
+   Features:
+   - Auto-save every 30 seconds
+   - Visual indicator (saving/saved)
+   - Conflict resolution if edited elsewhere
+   - Offline mode with sync when online
+   - "Saved" timestamp
+   Priority: CRITICAL
+   Estimated Time: 25 hours
+
+18.7 QUICK ACTIONS / COMMAND PALETTE
+   Location: Global UI
+   Features:
+   - Cmd/Ctrl + K to open
+   - Fuzzy search for commands
+   - Recent documents
+   - Quick navigation
+   - Action execution
+   Examples: "Create document", "Run plagiarism scan", "Export PDF"
+   Priority: MEDIUM
+   Estimated Time: 30 hours
+
+18.8 DRAG AND DROP INTERFACE
+   Location: File uploads, organization
+   Features:
+   - Drag files to upload
+   - Drag to reorder
+   - Drag to organize folders
+   - Visual feedback during drag
+   Priority: MEDIUM
+   Estimated Time: 20 hours
+
+18.9 CONTEXTUAL HELP
+   Location: Throughout application
+   Features:
+   - Tooltips on hover
+   - Help icons with popovers
+   - Contextual tutorials
+   - In-app chat support
+   - FAQ integration
+   - Search documentation
+   Priority: MEDIUM
+   Estimated Time: 25 hours
+
+18.10 PERSONALIZATION
+   Location: User preferences
+   Features:
+   - Custom themes/colors
+   - Layout preferences
+   - Default settings
+   - Favorite templates
+   - Quick access pins
+   - Custom keyboard shortcuts
+   Priority: LOW
+   Estimated Time: 30 hours
+
+18.11 FEEDBACK MECHANISM
+   Location: Global UI
+   Features:
+   - Feedback widget
+   - Bug reporting
+   - Feature requests
+   - Rating prompts
+   - NPS surveys
+   - User interviews scheduling
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+18.12 EMPTY STATES
+   Location: All list views
+   Features:
+   - Helpful illustrations
+   - Clear call-to-action
+   - Getting started tips
+   - Sample content option
+   Priority: LOW
+   Estimated Time: 10 hours
+
+18.13 PROGRESS INDICATORS
+   Location: All async operations
+   Features:
+   - Progress bars for uploads
+   - Percentage completion
+   - Estimated time remaining
+   - Cancel operation option
+   - Background task notifications
+   Priority: MEDIUM
+   Estimated Time: 15 hours
+
+================================================================================
+SECTION 19: ADMINISTRATIVE FEATURES
+================================================================================
+
+19.1 COMPREHENSIVE ADMIN DASHBOARD
+   Location: admin/ or new admin_dashboard app
+   Features:
+   - User management
+   - System statistics
+   - Revenue metrics
+   - Active users graph
+   - Scan volume charts
+   - Server health monitoring
+   - Recent activity feed
+   - Quick actions
+   Priority: HIGH
+   Estimated Time: 60 hours
+
+19.2 USER MANAGEMENT
+   Location: Admin panel
+   Features:
+   - Search and filter users
+   - View user details
+   - Edit user information
+   - Suspend/ban users
+   - Delete users (GDPR)
+   - Impersonate users (with logging)
+   - View user activity
+   - Bulk actions
+   Priority: HIGH
+   Estimated Time: 30 hours
+
+19.3 CONTENT MODERATION
+   Location: Admin tools
+   Features:
+   - Flag inappropriate content
+   - Review flagged documents
+   - Content moderation queue
+   - Automated content filtering
+   - User reporting system
+   - Moderation history
+   Priority: MEDIUM
+   Estimated Time: 40 hours
+
+19.4 SYSTEM CONFIGURATION
+   Location: Admin panel
+   Features:
+   - Edit site settings
+   - Feature flags
+   - Rate limit configuration
+   - Email templates
+   - Announcement banners
+   - Maintenance mode
+   Priority: MEDIUM
+   Estimated Time: 30 hours
+
+19.5 REPORTING AND ANALYTICS
+   Location: Admin dashboard
+   Reports:
