@@ -1,0 +1,74 @@
+# Auto-detect text files and normalize line endings
+* text=auto
+
+# Explicit text files (LF in repo, CRLF on Windows checkout)
+*.py text
+*.json text
+*.yml text
+*.yaml text
+*.toml text
+*.ini text
+*.cfg text
+*.conf text
+*.sh text eol=lf
+*.md text
+*.txt text
+*.js text
+*.jsx text
+*.ts text
+*.tsx text
+*.css text
+*.html text
+*.xml text
+*.svg text
+*.sql text
+*.dockerfile text
+*.dockerignore text
+*.gitignore text
+*.gitattributes text
+
+# Binary / do not diff
+*.pkl binary
+*.h5 binary
+*.onnx binary
+*.mp4 binary
+*.mov binary
+*.avi binary
+*.mkv binary
+*.webm binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.zip binary
+*.tar.gz binary
+*.rar binary
+*.pyc binary
+*.so binary
+*.dll binary
+*.class binary
+*.o binary
+*.a binary
+*.lib binary
+*.exe binary
+*.pyd binary
+*.node binary
+
+# Merge strategies
+*.lock merge=union
+package-lock.json merge=union
+yarn.lock merge=union
+pnpm-lock.yaml merge=union
+
+# Linguist overrides (GitHub language stats)
+frontend/dist/* linguist-vendored
+backend/venv/* linguist-vendored
+backend/__pycache__/* linguist-vendored
+*.min.js linguist-vendored
+*.min.css linguist-vendored
