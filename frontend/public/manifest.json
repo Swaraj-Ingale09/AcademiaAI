@@ -1,0 +1,18 @@
+{
+  "name": "AcademiaAI",
+  "short_name": "AcademiaAI",
+  "description": "AI-powered academic integrity platform for plagiarism detection, AI content detection, grammar checking, and citation management.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06070d",
+  "theme_color": "#533afd",
+  "orientation": "any",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+import { create } from "zustand";
+import type { User, Tokens } from "@/types";
+import api from "@/services/api";
+
+interface AuthState {
+  user: User | null;
+  tokens: Tokens | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (data: {
+    email: string;
+    username: string;
+    password: string;
+    password_confirm: string;
+    university: string;
+    role: string;
+  }) => Promise<void>;
+  logout: () => Promise<void>;
+  fetchProfile: () => Promise<void>;
+  updateUser: (user: User) => void;
+}
+
+export const useAuthStore = create<AuthState>((set) => ({
+  user: null,
+  tokens: JSON.parse(localStorage.getItem("tokens") || "null"),
+  loading: true,
+
+  login: async (email: string, password: string) => {
+    // withCredentials is set on the api instance — the server will set httpOnly cookies
+    // automatically on the response. We also store tokens in localStorage for the
+    // transition period while all clients are being migrated to cookie-based auth.
+    // TODO: Remove localStorage storage once all clients migrated to httpOnly cookies
+    const res = await api.post("/auth/login/", { email, password });
+    const tokens: Tokens = res.data;
+    localStorage.setItem("tokens", JSON.stringify(tokens));
+    set({ tokens });
+    const profile = await api.get("/auth/profile/");
+    set({ user: profile.data });
+  },
+
+  register: async (data) => {
+    // withCredentials on the api instance ensures the server sets httpOnly cookies.
+    // Tokens are also returned in the response body and stored in localStorage for
+    // the transition period.
+    // TODO: Remove localStorage storage once all clients migrated to httpOnly cookies
+    const res = await api.post("/auth/register/", data);
+    const tokens: Tokens = res.data.tokens;
+    localStorage.setItem("tokens", JSON.stringify(tokens));
+    set({ tokens, user: res.data.user });
+  },
+
+  logout: async () => {
+    try {
+      // Call the server logout endpoint to blacklist the refresh token and clear
+      // httpOnly cookies server-side. withCredentials is set on the api instance.
+      await api.post("/auth/logout/");
+    } catch {
+      // Even if the server call fails, clear local state so the user is logged out
+    } finally {
+      localStorage.removeItem("tokens");
+      set({ user: null, tokens: null });
+    }
+  },
+
+  fetchProfile: async () => {
+    try {
+      const tokens: Tokens | null = JSON.parse(localStorage.getItem("tokens") || "null");
+      if (!tokens?.access) {
+        set({ loading: false });
+        return;
+      }
+      const res = await api.get("/auth/profile/");
+      set({ user: res.data, loading: false });
+    } catch {
+      localStorage.removeItem("tokens");
+      set({ user: null, tokens: null, loading: false });
+    }
+  },
+
+  updateUser: (user) => set({ user }),
+}));

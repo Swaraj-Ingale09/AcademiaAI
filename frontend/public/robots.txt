@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard/
+Disallow: /plagiarism/
+Disallow: /ai-detection/
+Disallow: /paraphraser/
+Disallow: /grammar/
+Disallow: /humanizer/
+Disallow: /format-check/
+Disallow: /citations/
+Disallow: /research/
+Disallow: /api/
+Disallow: /admin/
+
+Sitemap: https://academiaai.com/sitemap.xml
