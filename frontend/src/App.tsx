@@ -1,19 +1,15 @@
 ﻿import { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "react-hot-toast";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { useThemeStore } from "@/stores/themeStore";
-import Layout from "@/components/Layout";
+import { Layout, Panel, Button, Toast } from "@/ui";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import Preloader from "@/components/Preloader";
-import CustomCursor from "@/components/effects/CustomCursor";
-import ScrollTimeline from "@/components/effects/ScrollTimeline";
-import { initSmoothScroll, destroySmoothScroll } from "@/lib/smoothScroll";
 import NotFound from "@/pages/NotFound";
 
 const Landing = lazy(() => import("@/pages/Landing"));
+const KitPage = lazy(() => import("@/pages/KitPage"));
 const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
@@ -44,26 +40,20 @@ const queryClient = new QueryClient({
 
 function PageLoader() {
   return (
-    <div className="h-screen flex items-center justify-center bg-[#FBF7EF] dark:bg-[#0C0B0A]">
-      <div className="flex flex-col items-center gap-5">
-        {/* Logo mark — a sheet crossed by a reading beam */}
-        <div className="relative">
-          <div className="w-14 h-14 rounded-2xl bg-[#141311] dark:bg-[#171613] border border-[#302C27] flex items-center justify-center shadow-[0_10px_30px_rgba(201,169,106,0.22)]">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="5" y="3" width="14" height="18" rx="1.5" stroke="#F0EADE" strokeWidth="1.8" />
-              <path d="M8 8h8M8 11.5h8M8 15h5" stroke="#F0EADE" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
-              <path d="M2.5 12h19" stroke="#8FCDBA" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-          </div>
-          {/* Glow ring */}
-          <div className="absolute inset-0 rounded-2xl bg-[#C9A96A]/15 blur-lg -z-10 scale-150" />
+    <div className="flex h-screen items-center justify-center bg-canvas">
+      <div className="flex flex-col items-center gap-md">
+        {/* Brand mark — a sheet crossed by a proof line */}
+        <div className="flex h-14 w-14 items-center justify-center rounded-lg border border-hairline bg-surface">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="5" y="3" width="14" height="18" rx="1.5" stroke="var(--text)" strokeWidth="1.8" />
+            <path d="M8 8h8M8 11.5h8M8 15h5" stroke="var(--muted)" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M2.5 12h19" stroke="var(--proof)" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
         </div>
-        {/* Spinner */}
-        <div className="w-6 h-6 border-2 border-[#D3CBB8] dark:border-[#3A352F] border-t-[#C9A96A] rounded-full animate-spin" />
-        {/* Label */}
-        <p className="text-sm font-medium text-[#6B6459] dark:text-[#9A9387] tracking-wide font-mono text-xs uppercase">
-          Loading...
-        </p>
+        <div className="h-px w-40 overflow-hidden bg-hairline">
+          <div className="h-full w-1/3 animate-scan bg-[var(--proof-text)]" />
+        </div>
+        <p className="font-mono text-mono uppercase tracking-[0.2em] text-muted">Loading</p>
       </div>
     </div>
   );
@@ -77,37 +67,35 @@ function RouteErrorFallback() {
   const navigate = useNavigate();
 
   return (
-    <div className="flex items-center justify-center py-16 px-4">
-      <div className="glass-card p-8 max-w-sm w-full text-center">
-        {/* Icon */}
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500/20 to-rose-600/10 border border-red-500/20 flex items-center justify-center mx-auto mb-4 shadow-[0_0_24px_rgba(239,68,68,0.10)]">
-          <AlertTriangle className="w-6 h-6 text-red-500" aria-hidden="true" />
+    <div className="flex items-center justify-center px-4 py-xl">
+      <Panel className="max-w-sm w-full text-center">
+        <div className="mx-auto mb-md flex h-11 w-11 items-center justify-center rounded-md bg-raised text-flag" aria-hidden="true">
+          <AlertTriangle className="h-5 w-5" />
         </div>
 
-        <h2 className="text-lg font-bold gradient-text mb-1">Page Error</h2>
-        <p className="text-sm text-surface-500 dark:text-surface-400 mb-6 leading-relaxed">
+        <h2 className="font-display text-title text-ink">Page error</h2>
+        <p className="mb-lg mt-xs text-body-sm leading-relaxed text-muted">
           This page ran into a problem. You can try again or go back to the
           dashboard.
         </p>
 
-        <div className="flex items-center justify-center gap-3">
-          <button
+        <div className="flex items-center justify-center gap-xs">
+          <Button
             onClick={() => window.location.reload()}
-            className="btn-primary inline-flex items-center gap-2"
             aria-label="Reload page to try again"
           >
-            <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            Try Again
-          </button>
-          <button
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Try again
+          </Button>
+          <Button
+            variant="secondary"
             onClick={() => navigate("/dashboard")}
-            className="btn-ghost inline-flex items-center gap-2"
             aria-label="Go to Dashboard"
           >
-            Go to Dashboard
-          </button>
+            Dashboard
+          </Button>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -137,24 +125,15 @@ export default function App() {
     fetchProfile();
   }, [fetchProfile]);
 
-  useEffect(() => {
-    initSmoothScroll();
-    return () => destroySmoothScroll();
-  }, []);
-
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          {/* Keyboard users can bypass the cinematic film entirely. */}
-          <a href="#main-content" className="skip-link">
-            Skip the film
+          {/* Keyboard users can bypass the film entirely. */}
+          <a href="#main-content" className="skip">
+            Skip to content
           </a>
-          {/* Cinematic layer: cold-open preloader + film grain + custom cursor */}
-          <Preloader />
-          <CustomCursor />
-          <ScrollTimeline />
-          
+
           <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* ── Public routes (no per-route boundary needed) ── */}
@@ -286,31 +265,12 @@ export default function App() {
                 </ProtectedRoute>
               } />
 
+              <Route path="/__kit" element={<KitPage />} />
+
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              duration: 3500,
-              style: {
-                borderRadius: "12px",
-                fontSize: "13px",
-                fontWeight: "500",
-                fontFamily: "'Space Grotesk', system-ui, sans-serif",
-                background: "#141311",
-                color: "#F0EADE",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
-                border: "1px solid #302C27",
-              },
-              success: {
-                iconTheme: { primary: "#7FB08C", secondary: "#141311" },
-              },
-              error: {
-                iconTheme: { primary: "#E08A66", secondary: "#141311" },
-              },
-            }}
-          />
+          <Toast />
         </BrowserRouter>
       </QueryClientProvider>
     </ErrorBoundary>

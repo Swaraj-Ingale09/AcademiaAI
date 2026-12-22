@@ -1,80 +1,58 @@
 ﻿import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Home } from "lucide-react";
+import { Button, Panel } from "@/ui";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen relative flex items-center justify-center bg-surface-50 dark:bg-[#0C0B0A] px-4 overflow-hidden">
-      {/* Decorative background — aurora mesh + morphing ink blots */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="aurora absolute inset-0 opacity-70" />
-        <div className="blot-slow absolute -top-24 -left-24 w-96 h-96 bg-gradient-to-br from-[#C9A96A] to-[#171613] opacity-25 dark:opacity-40 shadow-[0_24px_60px_rgba(201,169,106,0.3)]" />
-        <div className="blot absolute top-1/2 -right-32 w-80 h-80 bg-gradient-to-br from-[#C9A96A] to-[#B08F4E] opacity-20 dark:opacity-30 shadow-[0_24px_60px_rgba(203,163,91,0.28)]" />
-        <div className="blot-slow absolute -bottom-20 left-1/3 w-72 h-72 bg-gradient-to-br from-[#c97b5a] to-[#8f5638] opacity-20 dark:opacity-30 shadow-[0_20px_50px_rgba(201,169,106,0.3)]" />
-      </div>
-
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-canvas px-4">
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="relative z-10 text-center max-w-lg w-full"
+        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 w-full max-w-lg"
       >
-        {/* Folio marker row */}
-        <div className="flex items-center gap-4 mb-6 lens-in">
-          <span className="folio-num">404</span>
-          <span className="scene-label">
-            interlude · <b>lost folio</b>
+        {/* Folio marker */}
+        <div className="mb-md flex items-center gap-md">
+          <span className="font-mono text-mono uppercase tracking-[0.2em] text-muted">
+            interlude · lost folio
           </span>
-          <div className="hairline flex-1" />
+          <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
         </div>
 
-        {/* 404 number */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
+        {/* The number */}
+        <motion.p
+          initial={{ opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          className="font-display font-black tracking-tight leading-none text-[120px] sm:text-[160px] grad-text select-none lens-in"
-          style={{ animationDelay: "0.1s" }}
+          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          className="font-display text-display-xl leading-none text-ink select-none"
           aria-label="404"
         >
           404
-        </motion.div>
+        </motion.p>
 
-        {/* Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15, duration: 0.4 }}
-          className="glass-surface glare rounded-2xl border border-surface-200/60 dark:border-white/[0.06] p-8 -mt-4 lens-in"
-          style={{ animationDelay: "0.22s" }}
-        >
-          <h1 className="display font-display text-2xl font-bold text-surface-900 dark:text-white mb-2 tracking-tight">
-            Page not found
-          </h1>
-          <p className="text-surface-500 dark:text-surface-400 text-sm leading-relaxed mb-8 max-w-sm mx-auto">
+        <Panel className="-mt-4">
+          <h1 className="font-display text-title text-ink">Page not found</h1>
+          <p className="mb-lg mt-xs max-w-measure text-body-sm leading-relaxed text-muted">
             The page you're looking for doesn't exist or has been moved to a
             different location.
           </p>
 
-          <div className="flex items-center justify-center gap-3 flex-wrap">
-            <button
-              onClick={() => window.history.back()}
-              className="pill-ghost inline-flex items-center gap-2"
+          <div className="flex flex-wrap items-center gap-xs">
+            <Button variant="secondary" onClick={() => window.history.back()}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Go back
+            </Button>
+            <Link
+              to="/dashboard"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-pill bg-ink px-sm text-label font-medium text-canvas transition-opacity duration-quick ease-ease hover:opacity-85"
             >
-              <ArrowLeft className="w-4 h-4" />
-              Go Back
-            </button>
-            <Link to="/dashboard" className="pill inline-flex items-center gap-2">
-              <Home className="w-4 h-4" />
+              <Home className="h-4 w-4" aria-hidden="true" />
               Back to dashboard
             </Link>
           </div>
-        </motion.div>
+        </Panel>
       </motion.div>
     </div>
   );
 }
-
-
-
-

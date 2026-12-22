@@ -327,7 +327,7 @@ export default function Dashboard() {
       displayValue:
         health?.disk_usage != null ? `${health.disk_usage}%` : "—",
       icon: HardDrive,
-      gradient: "from-[#c97b5a] to-[#a85f42]",
+      gradient: "from-flag to-surface",
     },
   ];
 

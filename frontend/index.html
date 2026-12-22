@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0A0813" />
+    <meta name="theme-color" content="#0B0F0E" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="AcademiaAI" />
 
@@ -27,27 +27,18 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.json" />
 
+    <!-- DESIGN.md type stack: Instrument Serif (display) + Geist (UI) + Geist Mono (citations) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
-    <!-- ULTRAVIOLET: Bodoni Moda (display) + Familjen Grotesk (UI) + JetBrains Mono (data) -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Familjen+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
       rel="stylesheet"
     />
 
     <style>
-      /* Boot palette — prevents a flash before the design system loads */
-      :root {
-        --c-bg: #0A0813;
-        --c-ink: #EFEDF7;
-        --c-muted: #9690B4;
-        --c-accent: #6C4BFF;
-        --c-gold: #6C4BFF;
-      }
-      .film-grain {
-        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' fill='var(--c-bg)' filter='url(%23noise)'/%3E%3C/svg%3E");
-      }
+      /* Boot palette — matches tokens.css so there is no flash */
+      html { background: #0B0F0E; color-scheme: dark; }
+      html.light { background: #F4F1EA; color-scheme: light; }
     </style>
 
     <script>
@@ -58,12 +49,12 @@
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(cls);
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', cls === 'dark' ? '#0A0813' : '#F3EFE3');
+          if (meta) meta.setAttribute('content', cls === 'dark' ? '#0B0F0E' : '#F4F1EA');
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-surface-50 dark:bg-[#0A0813] antialiased">
+  <body>
     <noscript>You need to enable JavaScript to run AcademiaAI.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -9,7 +9,7 @@ import {
   LoadingState,
   PageHeader,
   PaperSheet,
-} from "@/components/ui";
+} from "@/ui";
 
 const MODE_COPY: Record<HumanizeMode, { label: string; hint: string }> = {
   standard:  { label: "Standard",  hint: "Balanced, naturally varied phrasing" },

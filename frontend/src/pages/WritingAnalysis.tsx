@@ -11,7 +11,7 @@ import {
   Lightbulb,
   Hash,
 } from "lucide-react";
-import { ScoreRing } from "@/components/ui";
+import { ScoreRing } from "@/ui";
 
 /* ─── animation variants ─────────────────────────────────────── */
 const fadeUp = {

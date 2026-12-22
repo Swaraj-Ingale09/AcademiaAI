@@ -11,10 +11,7 @@ import {
   Shield,
   Download,
 } from "lucide-react";
-import { ScoreRing } from "@/components/ui";
-import FileUploadProgress, {
-  type UploadStage,
-} from "@/components/FileUploadProgress";
+import { ScoreRing, UploadTray, type UploadStage } from "@/ui";
 
 type Result = {
   overall_score: number;
@@ -309,7 +306,7 @@ export default function PlagiarismCheck() {
               exit={{ opacity: 0, y: -8 }}
               className="mt-4"
             >
-              <FileUploadProgress
+              <UploadTray
                 fileName={uploadFile.name}
                 fileSize={uploadFile.size}
                 stage={uploadStage}

@@ -17,7 +17,7 @@ function applyTheme(theme: "dark" | "light") {
   document.documentElement.classList.remove("light", "dark");
   document.documentElement.classList.add(theme);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "dark" ? "#0C0B0A" : "#F4EFE4");
+  if (meta) meta.setAttribute("content", theme === "dark" ? "#0B0F0E" : "#F4F1EA");
 }
 
 export const useThemeStore = create<ThemeState>((set) => ({

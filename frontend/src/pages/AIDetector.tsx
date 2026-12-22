@@ -11,7 +11,7 @@ import {
   ChevronUp,
   Sparkles,
 } from "lucide-react";
-import { ScoreRing } from "@/components/ui";
+import { ScoreRing } from "@/ui";
 
 type AIResult = {
   overall_score: number;

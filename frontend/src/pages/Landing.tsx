@@ -1,11 +1,4 @@
 import { useEffect } from "react";
-import Nav from "@/components/landing/Nav";
-import Hero from "@/components/landing/Hero";
-import Sweep from "@/components/landing/Sweep";
-import Journey from "@/components/landing/Journey";
-import Instruments from "@/components/landing/Instruments";
-import Footer from "@/components/landing/Footer";
-import { useCinema } from "@/hooks/useCinema";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -19,33 +12,52 @@ const structuredData = {
 };
 
 /**
- * Landing — Ultraviolet.
+ * Landing — PHASE 1 PLACEHOLDER.
  *
- *   Chamber hero: a sheet suspended in the void, the light reads the headline
- *   → the sweep: scroll drives a beam down a pinned document
- *   → the six-light journey: one sheet from retrieve to sealed proof
- *   → the instruments index
- *   → the closing footer.
+ * The old film lives in src/_legacy. Phase 5 rebuilds it in src/film/
+ * from docs/reference: one persistent canvas, one sheet, GSAP scroll.
+ * This placeholder keeps the route, SEO payload and structure working.
  */
 export default function Landing() {
-  useCinema();
-
   useEffect(() => {
     document.title = "AcademiaAI — Write boldly. Prove everything.";
-    return () => { window.scrollTo(0, 0); };
+    return () => {
+      window.scrollTo(0, 0);
+    };
   }, []);
 
   return (
-    <div className="p-stage relative min-h-screen overflow-x-clip film-grain">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-      <Nav />
-      <main id="main-content">
-        <Hero />
-        <Sweep />
-        <Journey />
-        <Instruments />
+    <div className="min-h-screen bg-canvas text-ink">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
+      <main id="main-content" className="mx-auto flex max-w-container flex-col gap-section px-lg py-section">
+        <header>
+          <p className="font-mono text-mono uppercase tracking-[0.2em] text-muted">
+            Academic integrity workspace
+          </p>
+          <h1 className="mt-md max-w-[16ch] font-display text-display-xl">
+            Write boldly.{" "}
+            <span className="rounded-sm bg-[var(--proof-fill)] px-xxs text-[var(--proof-text)]">
+              Prove
+            </span>{" "}
+            everything.
+          </h1>
+          <p className="mt-lg max-w-measure text-body text-muted">
+            From draft to proof — plagiarism checks, AI detection, grammar,
+            paraphrasing, citations and format verification in one scholarly
+            workspace.
+          </p>
+        </header>
+
+        <section aria-label="Placeholder — landing film arrives in Phase 5">
+          <p className="rounded-md border border-dashed border-hairline p-lg text-body-sm text-muted">
+            The landing film (retrieve → scan → understand → work → verify →
+            seal) arrives in Phase 5.
+          </p>
+        </section>
       </main>
-      <Footer />
     </div>
   );
 }
