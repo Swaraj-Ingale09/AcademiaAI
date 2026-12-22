@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { motion } from "framer-motion";
 import { useCitations } from "@/hooks/useCitations";
 import { BookOpen, Loader2, Copy, Check, ExternalLink } from "lucide-react";
@@ -48,7 +48,7 @@ export default function Citations() {
       >
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
-          <div className="tool-icon-wrap bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(242,179,61,0.35)]">
+          <div className="tool-icon-wrap bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(203,163,91,0.35)]">
             <BookOpen className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -185,7 +185,7 @@ export default function Citations() {
               key={c.id}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="glass-card glare p-5 hover:shadow-[0_10px_30px_rgba(242,179,61,0.16)] transition-shadow duration-300"
+              className="glass-card glare p-5 hover:shadow-[0_10px_30px_rgba(203,163,91,0.16)] transition-shadow duration-300"
             >
               <div className="flex items-start gap-4">
                 {/* Content */}

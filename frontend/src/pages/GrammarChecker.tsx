@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGrammarCheck } from "@/hooks/useGrammar";
 import { SpellCheck, Loader2, RotateCcw, Copy, Check, AlertCircle } from "lucide-react";
@@ -73,9 +73,9 @@ export default function GrammarChecker() {
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
           <div className="tool-icon-wrap relative bg-gradient-to-br from-accent-400 to-accent-600
-            shadow-[0_6px_20px_rgba(242,179,61,0.35)]">
+            shadow-[0_6px_20px_rgba(203,163,91,0.35)]">
             <SpellCheck className="w-5 h-5 text-white" />
-            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(61,123,255,0.7)]" />
+            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(201,169,106,0.7)]" />
           </div>
           <div>
             <h2 className="text-lg font-bold font-display tracking-tight text-surface-900 dark:text-white leading-tight">

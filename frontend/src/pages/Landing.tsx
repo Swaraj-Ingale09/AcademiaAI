@@ -1,15 +1,11 @@
 import { useEffect } from "react";
 import Nav from "@/components/landing/Nav";
 import Hero from "@/components/landing/Hero";
-import Manifesto from "@/components/landing/Manifesto";
-import IndexRail from "@/components/landing/IndexRail";
-import Features from "@/components/landing/Features";
-import Process from "@/components/landing/Process";
-import Telemetry from "@/components/landing/Telemetry";
-import Testimonials from "@/components/landing/Testimonials";
-import Pricing from "@/components/landing/Pricing";
-import CTA from "@/components/landing/CTA";
+import Sweep from "@/components/landing/Sweep";
+import Journey from "@/components/landing/Journey";
+import Instruments from "@/components/landing/Instruments";
 import Footer from "@/components/landing/Footer";
+import { useCinema } from "@/hooks/useCinema";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -20,41 +16,35 @@ const structuredData = {
   description:
     "AI-powered academic integrity platform for plagiarism detection, AI content detection, grammar checking, paraphrasing, format verification, and citation management.",
   url: "https://academiaai.com",
-  offers: { "@type": "AggregateOffer", lowPrice: "0", highPrice: "99", priceCurrency: "USD", offerCount: 3 },
-  aggregateRating: { "@type": "AggregateRating", ratingValue: "4.8", ratingCount: "2500" },
 };
 
 /**
- * Chapter rhythm: ink ↔ parchment, like chapters of a manuscript.
- *   ink        — hero, index rail, process, telemetry, pricing, cta
- *   parchment  — manifesto, features, testimonials (paper chapters)
+ * Landing — Ultraviolet.
+ *
+ *   Chamber hero: a sheet suspended in the void, the light reads the headline
+ *   → the sweep: scroll drives a beam down a pinned document
+ *   → the six-light journey: one sheet from retrieve to sealed proof
+ *   → the instruments index
+ *   → the closing footer.
  */
 export default function Landing() {
+  useCinema();
+
   useEffect(() => {
     document.title = "AcademiaAI — Write boldly. Prove everything.";
-    return () => {
-      window.scrollTo(0, 0);
-    };
+    return () => { window.scrollTo(0, 0); };
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[var(--c-bg)] text-[var(--c-ink)]">
+    <div className="p-stage relative min-h-screen overflow-x-clip film-grain">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-
       <Nav />
-
-      <main>
+      <main id="main-content">
         <Hero />
-        <Manifesto />
-        <IndexRail />
-        <Features />
-        <Process />
-        <Telemetry />
-        <Testimonials />
-        <Pricing />
-        <CTA />
+        <Sweep />
+        <Journey />
+        <Instruments />
       </main>
-
       <Footer />
     </div>
   );

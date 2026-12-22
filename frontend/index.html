@@ -1,53 +1,55 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b0e18" />
+    <meta name="theme-color" content="#0A0813" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="AcademiaAI" />
 
-    <!-- Primary SEO -->
-    <title>AcademiaAI - AI-Powered Academic Integrity Platform | Plagiarism Checker, AI Detection & Writing Tools</title>
-    <meta name="description" content="AcademiaAI is a comprehensive AI-powered academic integrity platform. Detect plagiarism, identify AI-generated content, check grammar, paraphrase text, format documents to IEEE/APA/MLA standards, and manage citations. Trusted by 50,000+ students and researchers." />
-    <meta name="keywords" content="plagiarism checker, AI detection, grammar checker, paraphraser, academic writing, citation generator, IEEE format, APA format, MLA format, research tools, AI writing detection, humanizer, format verifier" />
+    <title>AcademiaAI - Write boldly. Prove everything.</title>
+    <meta name="description" content="AcademiaAI helps students and researchers move from rough draft to proven final draft: plagiarism checks, AI detection, grammar, paraphrasing, citations, and format verification in one scholarly workspace." />
+    <meta name="keywords" content="plagiarism checker, AI detection, grammar checker, paraphraser, academic writing, citation generator, IEEE format, APA format, MLA format, research tools" />
 
-    <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://academiaai.com/" />
-    <meta property="og:title" content="AcademiaAI - AI-Powered Academic Integrity Platform" />
-    <meta property="og:description" content="Detect plagiarism, identify AI content, check grammar, paraphrase text, and manage citations. The all-in-one academic writing platform for students and researchers." />
+    <meta property="og:title" content="AcademiaAI - Write boldly. Prove everything." />
+    <meta property="og:description" content="From draft to proof. A scholarly workspace for originality, clarity, and citations." />
     <meta property="og:image" content="https://academiaai.com/og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
     <meta property="og:site_name" content="AcademiaAI" />
-    <meta property="og:locale" content="en_US" />
 
-    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://academiaai.com/" />
-    <meta name="twitter:title" content="AcademiaAI - AI-Powered Academic Integrity Platform" />
-    <meta name="twitter:description" content="Detect plagiarism, identify AI content, check grammar, paraphrase text, and manage citations." />
+    <meta name="twitter:title" content="AcademiaAI - Write boldly. Prove everything." />
+    <meta name="twitter:description" content="From draft to proof. A scholarly workspace for originality, clarity, and citations." />
     <meta name="twitter:image" content="https://academiaai.com/og-image.png" />
 
-    <!-- Canonical -->
     <link rel="canonical" href="https://academiaai.com/" />
-
-    <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
 
-    <!-- Preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://api.groq.com" />
 
-    <!-- Fonts: Bricolage Grotesque (display) · Inter Tight (body) · JetBrains Mono (data) -->
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- ULTRAVIOLET: Bodoni Moda (display) + Familjen Grotesk (UI) + JetBrains Mono (data) -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Familjen+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
 
-    <!-- Pre-paint theme script: prevents flash of wrong theme -->
+    <style>
+      /* Boot palette — prevents a flash before the design system loads */
+      :root {
+        --c-bg: #0A0813;
+        --c-ink: #EFEDF7;
+        --c-muted: #9690B4;
+        --c-accent: #6C4BFF;
+        --c-gold: #6C4BFF;
+      }
+      .film-grain {
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' fill='var(--c-bg)' filter='url(%23noise)'/%3E%3C/svg%3E");
+      }
+    </style>
+
     <script>
       (function () {
         try {
@@ -55,20 +57,13 @@
           var cls = t === "light" ? "light" : "dark";
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(cls);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', cls === 'dark' ? '#0A0813' : '#F3EFE3');
         } catch (e) {}
       })();
     </script>
-
-    <!-- Preload critical assets -->
-    <link rel="preload" href="/src/main.tsx" as="script" />
-
-    <!-- Security headers -->
-    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
-    <meta http-equiv="X-Frame-Options" content="DENY" />
-    <meta http-equiv="X-XSS-Protection" content="1; mode=block" />
-    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
   </head>
-  <body class="bg-surface-50 dark:bg-[#080a17] antialiased">
+  <body class="bg-surface-50 dark:bg-[#0A0813] antialiased">
     <noscript>You need to enable JavaScript to run AcademiaAI.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

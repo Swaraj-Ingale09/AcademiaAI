@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, CheckCircle, XCircle } from "lucide-react";
@@ -25,7 +25,7 @@ export default function VerifyEmail() {
   }, [token]);
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b0e18] via-[#121629] to-[#0b0e18] px-4">
+    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0C0B0A] via-[#171613] to-[#0C0B0A] px-4">
       {/* Living-Manuscript atmosphere — aurora mesh + ink blots + drifting glyphs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="aurora absolute inset-0 opacity-70" />
@@ -57,7 +57,7 @@ export default function VerifyEmail() {
 
           {/* Logo */}
           <div className="lens-in flex items-center justify-center gap-3 mb-8" style={{ animationDelay: "0.1s" }}>
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-[0_0_32px_rgba(61,123,255,0.35)]">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-[0_0_32px_rgba(201,169,106,0.35)]">
               <span className="text-xl font-extrabold text-white">A</span>
             </div>
             <span className="text-xl font-bold text-white tracking-tight">
@@ -104,7 +104,7 @@ export default function VerifyEmail() {
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.1 }}
-                  className="w-20 h-20 rounded-full bg-gradient-to-br from-accent-400/25 to-accent-500/10 border border-accent-400/40 flex items-center justify-center shadow-[0_0_40px_rgba(242,179,61,0.18)]"
+                  className="w-20 h-20 rounded-full bg-gradient-to-br from-accent-400/25 to-accent-500/10 border border-accent-400/40 flex items-center justify-center shadow-[0_0_40px_rgba(203,163,91,0.18)]"
                 >
                   <CheckCircle className="w-11 h-11 text-accent-400" />
                 </motion.div>
@@ -165,3 +165,5 @@ export default function VerifyEmail() {
     </div>
   );
 }
+
+

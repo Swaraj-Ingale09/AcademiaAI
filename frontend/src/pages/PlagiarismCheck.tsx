@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+﻿import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePlagiarismScan, useDownloadReport } from "@/hooks/usePlagiarism";
 import {
@@ -122,13 +122,15 @@ export default function PlagiarismCheck() {
   };
 
   const result: Result | null =
-    results?.status === "completed"
+    results?.status === "completed" || results?.status === "degraded"
       ? {
           overall_score: results.overall_score,
           ai_generated_score: results.ai_generated_score,
           word_count: results.word_count,
           sources_searched: results.sources_searched,
-          matches: results.matches.map((m) => ({
+          // Backend always sends `matches`, but guard anyway — an undefined
+          // array here previously crashed the whole route.
+          matches: (results.matches ?? []).map((m) => ({
             matched_text: m.matched_text,
             source_url: m.source_url,
             source_title: m.source_title,
@@ -159,7 +161,7 @@ export default function PlagiarismCheck() {
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="tool-icon-wrap relative bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(61,123,255,0.35)]">
+          <div className="tool-icon-wrap relative bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(201,169,106,0.35)]">
             <Shield className="w-5 h-5 text-white" />
             <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full gold-dot" />
           </div>
@@ -337,8 +339,8 @@ export default function PlagiarismCheck() {
                 disabled={!scanId || downloadReport.isPending}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-white
                   bg-gradient-to-r from-brand-500 to-brand-600
-                  shadow-[0_4px_14px_rgba(61,123,255,0.3)]
-                  hover:shadow-[0_6px_20px_rgba(61,123,255,0.4)]
+                  shadow-[0_4px_14px_rgba(201,169,106,0.3)]
+                  hover:shadow-[0_6px_20px_rgba(201,169,106,0.4)]
                   hover:brightness-110
                   active:scale-[0.97]
                   transition-all duration-200

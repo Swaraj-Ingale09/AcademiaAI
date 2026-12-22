@@ -1,4 +1,4 @@
-import { useThemeStore } from "@/stores/themeStore";
+﻿import { useThemeStore } from "@/stores/themeStore";
 import { useAuthStore } from "@/stores/authStore";
 import { Sun, Moon, Menu } from "lucide-react";
 import { motion } from "framer-motion";
@@ -18,14 +18,18 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
     <header
       className={cn(
         "sticky top-0 z-30 h-14 flex items-center justify-between",
-        "border-b border-surface-200/80 dark:border-white/[0.06]",
-        "bg-surface-50/90 dark:bg-[#0b0e18]/90",
+        "border-b border-surface-200/80 dark:border-[#2B2723]",
+        "bg-[#FBF7EF]/90 dark:bg-[#0C0B0A]/90",
         "backdrop-blur-xl px-5 lg:px-6",
         "gap-4"
       )}
     >
-      {/* Azure→gold hairline under the header */}
-      <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-brand-500/50 via-brand-400/20 to-[#f2b33d]/50" aria-hidden="true" />
+      {/* the reading light — a scan-blue → phosphor hairline */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-[#C9A96A]/70 via-[#8FCDBA]/45 to-[#C9A96A]/70"
+        aria-hidden="true"
+      />
+
       {/* Left — Mobile menu + Title */}
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile hamburger */}
@@ -39,11 +43,11 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
 
         {/* Title area */}
         <div className="min-w-0">
-          <h1 className="text-[15px] font-semibold tracking-tight text-surface-900 dark:text-white truncate leading-tight">
+          <h1 className="truncate font-display text-[19px] leading-tight tracking-tight text-surface-900 dark:text-[#F0EADE]">
             {title}
           </h1>
           {subtitle && (
-            <p className="font-mono text-[10px] tracking-wide text-surface-400 dark:text-surface-500 truncate leading-tight hidden sm:block">
+            <p className="hidden truncate font-mono text-[10px] uppercase tracking-[0.14em] leading-tight text-surface-400 dark:text-surface-500 sm:block">
               {subtitle}
             </p>
           )}
@@ -51,19 +55,18 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
       </div>
 
       {/* Right — Actions */}
-      <div className="flex items-center gap-2 flex-shrink-0">
-
+      <div className="flex flex-shrink-0 items-center gap-2">
         {/* Theme toggle */}
         <motion.button
           whileTap={{ scale: 0.92 }}
           onClick={toggleTheme}
           className={cn(
             "flex h-8 w-8 items-center justify-center rounded-lg",
-            "border border-surface-200 dark:border-surface-700/60",
-            "bg-white dark:bg-surface-800/60",
+            "border border-surface-200 dark:border-[#302C27]",
+            "bg-white dark:bg-[#171613]",
             "text-surface-500 dark:text-surface-400",
-            "hover:text-surface-900 dark:hover:text-white",
-            "hover:bg-surface-100 dark:hover:bg-surface-700/60",
+            "hover:text-surface-900 dark:hover:text-[#F0EADE]",
+            "hover:bg-surface-100 dark:hover:bg-[#22201C]",
             "transition-all duration-150"
           )}
           title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
@@ -83,19 +86,19 @@ export default function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
         </motion.button>
 
         {/* Divider */}
-        <div className="hidden sm:block w-px h-5 bg-surface-200 dark:bg-surface-700/60 mx-1" />
+        <div className="mx-1 hidden h-5 w-px bg-surface-200 dark:bg-[#302C27] sm:block" />
 
         {/* User chip */}
         <div className={cn(
           "hidden sm:flex items-center gap-2.5",
           "pl-2.5 pr-3 py-1.5 rounded-xl",
-          "bg-surface-100 dark:bg-surface-800/60",
-          "border border-surface-200 dark:border-surface-700/60"
+          "bg-surface-100 dark:bg-[#171613]",
+          "border border-surface-200 dark:border-[#302C27]"
         )}>
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300 text-[11px] font-bold flex-shrink-0">
+          <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-accent-50 dark:bg-accent-500/20 text-accent-700 dark:text-accent-300 text-[11px] font-bold">
             {(user?.username || user?.email || "U")[0].toUpperCase()}
           </div>
-          <span className="text-[13px] font-medium text-surface-700 dark:text-surface-300 max-w-[120px] truncate">
+          <span className="max-w-[120px] truncate text-[13px] font-medium text-surface-700 dark:text-surface-300">
             {user?.username || user?.email?.split("@")[0] || "User"}
           </span>
         </div>

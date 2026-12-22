@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -21,14 +21,14 @@ interface HealthResponse {
   status: string;
   database: string;
   redis: string;
-  disk_usage: number;
+  disk_usage: number | null;
 }
 
 interface MetricsResponse {
   total_scans: number;
   active_users: number;
-  avg_scan_time: number;
-  error_rate: number;
+  avg_scan_time: number | null;
+  error_rate: number | null;
 }
 
 /* ─── Helpers ───────────────────────────────────────────────────────── */
@@ -117,7 +117,7 @@ const HealthCard = ({
       style={{ animationDelay: `${delay}s` }}
       className="glass-surface glare lens-in rounded-2xl border border-surface-200/60 dark:border-white/[0.06]
         p-5 flex flex-col gap-4 transition-shadow duration-300
-        hover:shadow-[0_14px_36px_rgba(61,123,255,0.16)]"
+        hover:shadow-[0_14px_36px_rgba(201,169,106,0.16)]"
     >
       {/* Top row: icon + badge */}
       <div className="flex items-start justify-between">
@@ -183,7 +183,7 @@ const MetricCard = ({
     style={{ animationDelay: `${delay}s` }}
     className="glass-surface glare lens-in rounded-2xl border border-surface-200/60 dark:border-white/[0.06]
       p-5 flex flex-col gap-3 transition-shadow duration-300
-      hover:shadow-[0_14px_36px_rgba(242,179,61,0.14)]"
+      hover:shadow-[0_14px_36px_rgba(203,163,91,0.14)]"
   >
     <div className="flex items-center justify-between">
       <p className="stat-label">{label}</p>
@@ -261,7 +261,15 @@ export default function Dashboard() {
     queryKey: ["health", refreshKey],
     queryFn: async () => {
       const { data } = await api.get("/health/");
-      return data;
+      // Backend shape: { status, checks: { database, redis, disk: { percent_free, ... } } }
+      const checks = data?.checks ?? {};
+      const disk = checks.disk && typeof checks.disk === "object" ? checks.disk : null;
+      return {
+        status: data?.status ?? "",
+        database: checks.database ?? "",
+        redis: checks.redis ?? "",
+        disk_usage: disk?.percent_free ?? null,
+      } as HealthResponse;
     },
     staleTime: 0,
   });
@@ -270,7 +278,14 @@ export default function Dashboard() {
     queryKey: ["metrics", refreshKey],
     queryFn: async () => {
       const { data } = await api.get("/metrics/");
-      return data;
+      // Backend shape: { total_scans, active_users_30_days, avg_scan_time_ms, error_rate_percent }
+      return {
+        total_scans: data?.total_scans ?? 0,
+        active_users: data?.active_users_30_days ?? 0,
+        avg_scan_time:
+          data?.avg_scan_time_ms != null ? Math.round(data.avg_scan_time_ms / 100) / 10 : null,
+        error_rate: data?.error_rate_percent ?? null,
+      } as MetricsResponse;
     },
     staleTime: 0,
   });
@@ -319,14 +334,14 @@ export default function Dashboard() {
   const metricCards: Omit<MetricCardProps, "loading">[] = [
     {
       label: "Total Scans",
-      value: metrics?.total_scans.toLocaleString() ?? "0",
+      value: metrics?.total_scans?.toLocaleString() ?? "0",
       icon: BarChart3,
       gradient: "from-brand-400 to-brand-500",
       iconBg: "bg-brand-50 dark:bg-brand-500/10",
     },
     {
       label: "Active Users",
-      value: metrics?.active_users.toLocaleString() ?? "0",
+      value: metrics?.active_users?.toLocaleString() ?? "0",
       icon: Users,
       gradient: "from-accent-400 to-accent-600",
       iconBg: "bg-accent-50 dark:bg-accent-500/10",
@@ -372,17 +387,17 @@ export default function Dashboard() {
         initial="hidden"
         animate="visible"
         className="lens-in relative overflow-hidden rounded-3xl
-          bg-surface-900 dark:bg-[#0b0e18]
+          bg-surface-900 dark:bg-[#0C0B0A]
           p-8 text-white
           border border-white/[0.08]
-          shadow-[0_20px_60px_-10px_rgba(61,123,255,0.35)]"
+          shadow-[0_20px_60px_-10px_rgba(201,169,106,0.35)]"
       >
         {/* Decorative — aurora mesh + morphing ink blots (azure/gold/clay) */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="aurora absolute inset-0 opacity-80" />
-          <div className="blot absolute -top-20 -right-16 h-56 w-56 bg-gradient-to-br from-[#3d7bff] to-[#214fe0] opacity-40 shadow-[0_24px_60px_rgba(61,123,255,0.35)]" />
-          <div className="blot-slow absolute -bottom-16 -left-12 h-40 w-48 bg-gradient-to-br from-[#c97b5a] to-[#8f5638] opacity-45 shadow-[0_20px_50px_rgba(201,123,90,0.3)]" />
-          <div className="blot absolute top-1/3 left-1/2 h-24 w-32 bg-gradient-to-br from-[#f2b33d] to-[#c98a12] opacity-30 shadow-[0_16px_40px_rgba(242,179,61,0.3)]" />
+          <div className="blot absolute -top-20 -right-16 h-56 w-56 bg-gradient-to-br from-[#C9A96A] to-[#171613] opacity-40 shadow-[0_24px_60px_rgba(201,169,106,0.35)]" />
+          <div className="blot-slow absolute -bottom-16 -left-12 h-40 w-48 bg-gradient-to-br from-[#C9A96A] to-[#5E4A28] opacity-45 shadow-[0_20px_50px_rgba(201,169,106,0.25)]" />
+          <div className="blot absolute top-1/3 left-1/2 h-24 w-32 bg-gradient-to-br from-[#C9A96A] to-[#8A6E33] opacity-30 shadow-[0_16px_40px_rgba(201,169,106,0.25)]" />
           {/* Subtle grid overlay */}
           <div
             className="absolute inset-0 opacity-[0.06]"
@@ -495,3 +510,7 @@ export default function Dashboard() {
     </div>
   );
 }
+
+
+
+

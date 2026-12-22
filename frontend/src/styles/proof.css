@@ -1,0 +1,358 @@
+﻿/* ═══════════════════════════════════════════════════════════════
+   ACADEMIAAI — "THE DAYLIGHT STUDIO" LANDING LAYER
+   An architectural monograph in changing light (Aura / Lintel DNA):
+   one sheet of paper on a limestone table. The daylight rig moves
+   the room from cool morning → noon white → violet dusk → amber →
+   green proof → gold hour as the document journeys:
+     retrieve → scan → understand → work → verify → seal
+   Warm limestone ground · architectural ink · brass hardware ·
+   hairline dimension marks · deep editorial shadows.
+   ═══════════════════════════════════════════════════════════════ */
+
+.p-stage {
+  --p-void:    #0A0813;  /* the chamber */
+  --p-panel:   #14111F;
+  --p-panel2:  #1D1930;
+  --p-edge:    #2A2440;  /* hairline on chamber */
+  --p-ink:     #EFEDF7;  /* chalk, primary text */
+  --p-mute:    #9690B4;
+
+  --p-scan:    #8E75FF;  /* 01 — cool morning slate */
+  --p-phos:    #2FD8A0;  /* 02 — mercury noon */
+  --p-uv:      #8E75FF;  /* 03 — violet dusk */
+  --p-ember:   #FF4D6D;  /* 04 — amber heat */
+  --p-gold:    #6C4BFF;  /* 06 — brass / gold hour */
+  --p-verified:#2FD8A0;  /* 05 — sage proof */
+  --p-clay:    #FF4D6D;  /* fail marks */
+
+  /* the daylight rig — driven by scroll */
+  --p-light:   #6C4BFF;
+  --p-light-a: 0.14;
+  --p-paper:   #F3EFE3;  /* the sheet stays bone-white */
+
+  --p-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --p-fast: 160ms;
+  --p-base: 280ms;
+
+  background: var(--p-void);
+  color: var(--p-ink);
+  font-family: "Familjen Grotesk", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+/* ── Type ─────────────────────────────────────────────────────── */
+.p-display { font-family: "Bodoni Moda", Didot, Georgia, serif; font-weight: 400; letter-spacing: -0.025em; line-height: 1.02; }
+.p-mono    { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.p-eyebrow {
+  font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 500;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--p-mute);
+}
+.p-eyebrow b { color: var(--p-light); font-weight: 500; }
+
+/* ── Surfaces ─────────────────────────────────────────────────── */
+.p-panel {
+  background: linear-gradient(180deg, #191527 0%, var(--p-panel) 100%);
+  border: 1px solid var(--p-edge);
+  border-radius: 8px;
+  box-shadow: 0 24px 60px -30px rgba(0,0,0,0.85);
+}
+
+/* HUD corner brackets — registration corners of every console card */
+.p-bracket { position: relative; }
+.p-bracket::before,
+.p-bracket::after {
+  content: ""; position: absolute; width: 14px; height: 14px;
+  border: 1px solid color-mix(in oklab, var(--p-light) 75%, transparent);
+  pointer-events: none;
+}
+.p-bracket::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.p-bracket::after  { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+/* Architectural registration marks — crop marks at the sheet corners */
+.p-reg { position: relative; }
+.p-reg::before, .p-reg::after {
+  content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none;
+  border-color: color-mix(in oklab, var(--p-mute) 60%, transparent);
+}
+.p-reg::before { top: -7px; left: -7px; border-top: 1px solid; border-left: 1px solid; }
+.p-reg::after  { bottom: -7px; right: -7px; border-bottom: 1px solid; border-right: 1px solid; }
+
+/* ── The protagonist: one sheet of paper ──────────────────────── */
+.p-sheet {
+  position: relative;
+  background:
+    linear-gradient(180deg, #FFFFFF 0%, var(--p-paper) 60%, color-mix(in oklab, var(--p-paper) 94%, var(--p-light) 6%) 100%);
+  color: #17140F;
+  border: 1px solid rgba(26,25,23,0.12);
+  border-radius: 2px;
+  box-shadow:
+    0 44px 90px -30px rgba(0,0,0,0.85),
+    0 4px 12px -4px rgba(0,0,0,0.55),
+    0 0 70px color-mix(in oklab, var(--p-light) 16%, transparent);
+}
+/* hairline writing margin of a real page */
+.p-sheet::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background:
+    linear-gradient(90deg, transparent 34px, color-mix(in oklab, var(--p-clay) 34%, transparent) 34px, color-mix(in oklab, var(--p-clay) 34%, transparent) 35px, transparent 35px);
+  opacity: 0.6;
+}
+
+/* text lines drawn on the sheet */
+.p-line {
+  height: 7px; border-radius: 1px;
+  background: #17140F; opacity: 0.8;
+}
+.p-line.dim { opacity: 0.16; }
+.p-line.accent { background: var(--p-gold); }
+
+/* ── Light beam — the scanning sweep ──────────────────────────── */
+.p-beam {
+  position: absolute; left: -6%; right: -6%; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--p-light) 12%, var(--p-light) 88%, transparent);
+  box-shadow: 0 0 14px color-mix(in oklab, var(--p-light) 70%, transparent),
+              0 0 40px color-mix(in oklab, var(--p-light) 35%, transparent);
+}
+.p-beam::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -34px; height: 34px;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--p-light) 20%, transparent));
+}
+
+/* ── Motion vocabulary: sweep + caret ─────────────────────────── */
+.p-sweep { position: relative; overflow: hidden; }
+.p-sweep::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -45%; height: 45%;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--p-light) 12%, transparent), transparent);
+  animation: p-sweep-y 4.5s linear infinite;
+  pointer-events: none;
+}
+@keyframes p-sweep-y { from { transform: translateY(0); } to { transform: translateY(340%); } }
+
+.p-caret::after { content: "▍"; color: var(--p-light); animation: p-blink 1s steps(1) infinite; margin-left: 2px; }
+@keyframes p-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+
+/* blueprint grid backdrop — architectural plan lines */
+.p-grid-bg { position: relative; }
+.p-grid-bg::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--p-edge) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--p-edge) 70%, transparent) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, black 0%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, black 0%, transparent 80%);
+}
+
+/* ── Controls ─────────────────────────────────────────────────── */
+.p-btn {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  padding: 14px 24px; border-radius: 8px;
+  font-family: "Familjen Grotesk", sans-serif; font-size: 13px; font-weight: 600;
+  letter-spacing: 0.01em;
+  background: #6C4BFF;
+  color: #FFFFFF;
+  border: 1px solid #6C4BFF;
+  box-shadow: 0 14px 34px -14px rgba(108,75,255,0.65);
+  transition: transform var(--p-fast) var(--p-ease), box-shadow var(--p-base) var(--p-ease), background var(--p-base) var(--p-ease);
+}
+.p-btn:hover {
+  transform: translateY(-1px);
+  background: #8E75FF;
+  box-shadow: 0 18px 40px -14px rgba(142,117,255,0.7), 0 0 0 1px color-mix(in oklab, var(--p-light) 45%, transparent);
+}
+.p-btn:active { transform: translateY(0); }
+.p-btn:disabled { opacity: 0.45; pointer-events: none; }
+.p-btn-ghost {
+  background: transparent; color: var(--p-ink);
+  border: 1px solid var(--p-edge); box-shadow: none;
+}
+.p-btn-ghost:hover { background: rgba(108,75,255,0.10); border-color: color-mix(in oklab, var(--p-light) 65%, transparent); box-shadow: none; }
+
+.p-tag {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.25rem 0.7rem; border: 1px solid var(--p-edge); border-radius: 999px;
+  font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--p-mute);
+  background: rgba(255,255,255,0.04);
+}
+.p-tag::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--p-light); }
+
+/* ── Scene scaffold ───────────────────────────────────────────── */
+.p-scene {
+  position: relative; min-height: 100svh;
+  display: grid; align-items: center;
+  padding: 7rem 1.5rem;
+  background: var(--p-void);
+  scroll-margin-top: 5rem;
+}
+.p-scene-inner { width: 100%; max-width: 1240px; margin: 0 auto; display: grid; gap: 2.5rem; }
+@media (min-width: 1024px) { .p-scene-inner { grid-template-columns: 5fr 7fr; align-items: center; } }
+
+.p-num {
+  font-family: "Bodoni Moda", Didot, serif; font-size: clamp(3.5rem, 8vw, 6rem); font-weight: 400;
+  color: transparent; -webkit-text-stroke: 1px color-mix(in oklab, var(--p-light) 55%, transparent);
+  line-height: 1;
+}
+
+.p-hair { height: 1px; background: linear-gradient(90deg, transparent, var(--p-edge) 15%, color-mix(in oklab, var(--p-light) 50%, var(--p-edge)) 50%, var(--p-edge) 85%, transparent); }
+
+/* ── The Journey: sticky stage + passing chapters ─────────────── */
+.p-journey { position: relative; background: var(--p-void); }
+
+.p-sticky {
+  position: sticky; top: 0; height: 100svh; overflow: hidden;
+  z-index: 1;
+}
+
+/* the daylight rig — one radial light whose colour is the chapter's,
+   over limestone, with an architectural vignette for depth */
+.p-daylight {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 75% 62% at 50% 42%, color-mix(in oklab, var(--p-light) var(--p-light-a, 14%), transparent) 0%, transparent 70%),
+    radial-gradient(ellipse 45% 40% at 84% 78%, color-mix(in oklab, var(--p-light) 8%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 135% 105% at 50% 45%, transparent 55%, rgba(0,0,0,0.55) 100%),
+    var(--p-void);
+  transition: none;
+}
+
+/* chapter copy passes over the pinned stage */
+.p-chapters { position: relative; z-index: 2; margin-top: -100svh; pointer-events: none; }
+.p-chapter {
+  min-height: 100svh; display: flex; align-items: center;
+  padding: 6rem 1.5rem;
+}
+.p-chapter-copy {
+  width: 100%; max-width: 1240px; margin: 0 auto;
+  display: grid; gap: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .p-chapter-copy { grid-template-columns: repeat(12, 1fr); align-items: center; }
+  .p-chapter-copy > .p-copy-l { grid-column: 1 / span 4; }
+  .p-chapter-copy > .p-copy-r { grid-column: 9 / span 4; }
+}
+
+/* Below the desktop breakpoint the copy floats directly over the sheet —
+   give it a backdrop panel so it stays readable. */
+@media (max-width: 1023px) {
+  .p-chapter { padding: 4.5rem 1.25rem; }
+  .p-chapter-copy {
+    max-width: 34rem;
+    padding: 1.5rem 1.4rem;
+    background: color-mix(in oklab, var(--p-void, #0A0813) 82%, transparent);
+    border: 1px solid color-mix(in oklab, var(--p-edge, #2A2440) 90%, transparent);
+    border-radius: 8px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 24px 60px -30px rgba(0,0,0,0.8);
+  }
+}
+
+/* ── Journey instruments ──────────────────────────────────────── */
+/* ghost sheets — the stream of documents being retrieved */
+.p-ghost {
+  position: absolute; border: 1px solid rgba(26,25,23,0.14); border-radius: 2px;
+  background: rgba(255,255,255,0.72);
+  box-shadow: 0 12px 28px -18px rgba(0,0,0,0.7);
+}
+
+/* semantic constellation — text lifted into understanding */
+.p-node {
+  position: absolute; width: 10px; height: 10px; border-radius: 999px;
+  background: var(--p-uv); box-shadow: 0 0 0 4px color-mix(in oklab, var(--p-uv) 16%, transparent);
+}
+.p-thread { stroke: color-mix(in oklab, var(--p-uv) 65%, transparent); stroke-width: 1; fill: none; }
+
+/* verification stamps */
+.p-stamp {
+  font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  padding: 0.3rem 0.55rem; border: 1.5px solid; border-radius: 2px;
+  background: rgba(255,255,255,0.82);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 20px -14px rgba(0,0,0,0.7);
+}
+.p-stamp-pass { color: var(--p-verified); border-color: var(--p-verified); }
+.p-stamp-fail { color: var(--p-clay); border-color: var(--p-clay); }
+
+/* the origami fold — final draft folds shut */
+.p-fold-seg {
+  position: absolute; top: 0; bottom: 0; width: 25%;
+  background: var(--p-paper); border-right: 1px solid rgba(26,25,23,0.1);
+  transform-origin: left center; backface-visibility: hidden;
+}
+
+/* progress rail down the left edge of the journey */
+.p-rail {
+  position: absolute; left: clamp(1rem, 3vw, 2.5rem); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 10px; z-index: 5;
+}
+.p-rail-dot {
+  width: 5px; height: 5px; border-radius: 999px; background: var(--p-edge);
+  transition: all var(--p-base) var(--p-ease);
+}
+.p-rail-dot.on { background: var(--p-light); box-shadow: 0 0 10px color-mix(in oklab, var(--p-light) 60%, transparent); height: 22px; }
+
+/* telemetry readout */
+.p-tele {
+  font-family: "JetBrains Mono", monospace; font-size: 10px; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--p-mute);
+}
+
+/* kinetic headline: words the scan-line reads */
+.p-word { display: inline-block; will-change: transform, opacity; }
+.p-scanline {
+  position: absolute; top: -10%; bottom: -10%; width: 2px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--p-light) 20%, var(--p-light) 80%, transparent);
+  box-shadow: 0 0 18px color-mix(in oklab, var(--p-light) 55%, transparent);
+}
+
+/* giant outlined chapter word — a watermark the sheet sits in front of */
+.p-giant {
+  font-family: "Bodoni Moda", Didot, serif; font-size: clamp(3.2rem, 11vw, 9rem); line-height: 0.9;
+  color: transparent; -webkit-text-stroke: 1px color-mix(in oklab, var(--p-light) 45%, transparent);
+  letter-spacing: -0.02em;
+}
+.p-giant.solid { color: var(--p-ink); -webkit-text-stroke: 0; }
+
+/* ── THE SWEEP: the scroll-driven beam ──────────────────────────
+   A horizontal band of light with a white-hot core and violet falloff,
+   screened over the sheet. Its y position is bound to scroll progress. */
+.u-beam {
+  background:
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(108, 75, 255, 0.16) 34%,
+      rgba(142, 117, 255, 0.55) 46%,
+      rgba(255, 255, 255, 0.95) 50%,
+      rgba(142, 117, 255, 0.55) 54%,
+      rgba(108, 75, 255, 0.16) 66%,
+      transparent 100%
+    );
+  mix-blend-mode: screen;
+  filter: blur(0.4px);
+  will-change: transform, opacity;
+}
+/* the glow the beam throws onto the paper around it */
+.u-beam::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 190px;
+  transform: translateY(-50%);
+  background: radial-gradient(ellipse 70% 100% at 50% 50%, rgba(108,75,255,0.22), transparent 72%);
+  pointer-events: none;
+}
+
+/* a line of the document, developing under the beam */
+.u-line { will-change: color; }
+.u-mark { display: block; will-change: transform; }
+
+/* ── Reduced motion: the beam never renders ───────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .u-beam { display: none !important; }
+}
+
+/* ── Reduced motion ───────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .p-sweep::after, .p-caret::after { animation: none !important; }
+  .p-btn, .p-btn-ghost { transition-duration: 1ms !important; }
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { motion } from "framer-motion";
 import api from "@/services/api";
 import toast from "react-hot-toast";
@@ -69,7 +69,7 @@ export default function DocumentCompare() {
       >
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
-          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(61,123,255,0.35)]">
+          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(201,169,106,0.35)]">
             <GitCompare className="w-5 h-5 text-white" />
           </div>
           <div>

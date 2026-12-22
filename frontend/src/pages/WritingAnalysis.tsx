@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useWritingAnalysis, type WritingMetrics } from "@/hooks/useWritingAnalysis";
 import {
@@ -73,7 +73,7 @@ export default function WritingAnalysis() {
       >
         {/* Header */}
         <div className="flex items-start gap-4 mb-6">
-          <div className="tool-icon-wrap bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(242,179,61,0.35)]">
+          <div className="tool-icon-wrap bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(203,163,91,0.35)]">
             <PenTool className="w-5 h-5 text-white" />
           </div>
           <div className="flex-1 min-w-0">

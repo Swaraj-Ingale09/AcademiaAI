@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import { motion } from "framer-motion";
@@ -107,7 +107,7 @@ export default function Register() {
     setLoading(true);
     try {
       await register(form);
-      toast.success("Account created! Welcome to AcademiaAI 🎉");
+      toast.success("Account created! Welcome to AcademiaAI ðŸŽ‰");
       navigate("/dashboard");
     } catch (err: any) {
       const data = err.response?.data;
@@ -126,11 +126,11 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#f5f0e6] dark:bg-[#0b0e18]">
+    <div className="min-h-screen flex bg-[#F4EFE4] dark:bg-[#0C0B0A]">
       {/* ══════════════════════════════════
           LEFT PANEL
           ══════════════════════════════════ */}
-      <div className="ink-chapter auth-panel-left flex-col justify-between py-12 px-10 xl:px-14" style={{ background: "linear-gradient(160deg, #121629 0%, #0e1120 50%, #0b0e18 100%)" }}>
+      <div className="ink-chapter auth-panel-left flex-col justify-between py-12 px-10 xl:px-14" style={{ background: "linear-gradient(160deg, #171613 0%, #181817 50%, #0C0B0A 100%)" }}>
         {/* Living-Manuscript atmosphere — aurora mesh + ink blots + drifting glyphs */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="aurora absolute inset-0 opacity-70" />
@@ -144,8 +144,8 @@ export default function Register() {
           {/* Subtle grid */}
           <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:56px_56px]" />
           {/* Edge fades */}
-          <div className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-[#121629]/60 to-transparent" />
-          <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-[#0b0e18]/80 to-transparent" />
+          <div className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-[#181817]/60 to-transparent" />
+          <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-[#0C0B0A]/85 to-transparent" />
         </div>
 
         {/* Logo */}
@@ -277,7 +277,7 @@ export default function Register() {
                   value={form.username}
                   onChange={(e) => update("username", e.target.value)}
                   className="input-field focus:ring-brand-500/40 focus:border-brand-500"
-                  placeholder="johndoe"
+                  placeholder="yourname"
                   required
                 />
               </div>
@@ -460,3 +460,6 @@ export default function Register() {
     </div>
   );
 }
+
+
+

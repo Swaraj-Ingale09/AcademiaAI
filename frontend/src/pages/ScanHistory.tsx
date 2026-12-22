@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+﻿import { motion, AnimatePresence } from "framer-motion";
 import { useDownloadReport, usePlagiarismHistory } from "@/hooks/usePlagiarism";
 import {
   History,
@@ -144,7 +144,7 @@ export default function ScanHistory() {
                 variants={itemVariants}
                 style={{ animationDelay: `${0.1 + idx * 0.06}s` }}
                 className="glass-surface glare lens-in rounded-2xl border border-surface-200/60 dark:border-white/[0.06] p-5
-                  transition-shadow duration-300 hover:shadow-[0_14px_36px_rgba(61,123,255,0.14)]"
+                  transition-shadow duration-300 hover:shadow-[0_14px_36px_rgba(201,169,106,0.14)]"
               >
                 <div className="flex items-center gap-4">
                   {/* ── Left: Icon + Info ── */}
@@ -214,8 +214,8 @@ export default function ScanHistory() {
                         disabled={downloadMutation.isPending}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold text-xs text-white
                           bg-gradient-to-r from-brand-600 to-brand-600
-                          shadow-[0_3px_10px_rgba(61,123,255,0.25)]
-                          hover:shadow-[0_5px_16px_rgba(61,123,255,0.35)]
+                          shadow-[0_3px_10px_rgba(201,169,106,0.25)]
+                          hover:shadow-[0_5px_16px_rgba(201,169,106,0.35)]
                           hover:brightness-110
                           active:scale-[0.97]
                           transition-all duration-200

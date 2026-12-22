@@ -1,16 +1,16 @@
-import { Link } from "react-router-dom";
+﻿import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Home } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen relative flex items-center justify-center bg-surface-50 dark:bg-[#0b0e18] px-4 overflow-hidden">
+    <div className="min-h-screen relative flex items-center justify-center bg-surface-50 dark:bg-[#0C0B0A] px-4 overflow-hidden">
       {/* Decorative background — aurora mesh + morphing ink blots */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         <div className="aurora absolute inset-0 opacity-70" />
-        <div className="blot-slow absolute -top-24 -left-24 w-96 h-96 bg-gradient-to-br from-[#3d7bff] to-[#214fe0] opacity-25 dark:opacity-40 shadow-[0_24px_60px_rgba(61,123,255,0.3)]" />
-        <div className="blot absolute top-1/2 -right-32 w-80 h-80 bg-gradient-to-br from-[#f2b33d] to-[#c98a12] opacity-20 dark:opacity-30 shadow-[0_24px_60px_rgba(242,179,61,0.28)]" />
-        <div className="blot-slow absolute -bottom-20 left-1/3 w-72 h-72 bg-gradient-to-br from-[#c97b5a] to-[#8f5638] opacity-20 dark:opacity-30 shadow-[0_20px_50px_rgba(201,123,90,0.3)]" />
+        <div className="blot-slow absolute -top-24 -left-24 w-96 h-96 bg-gradient-to-br from-[#C9A96A] to-[#171613] opacity-25 dark:opacity-40 shadow-[0_24px_60px_rgba(201,169,106,0.3)]" />
+        <div className="blot absolute top-1/2 -right-32 w-80 h-80 bg-gradient-to-br from-[#C9A96A] to-[#B08F4E] opacity-20 dark:opacity-30 shadow-[0_24px_60px_rgba(203,163,91,0.28)]" />
+        <div className="blot-slow absolute -bottom-20 left-1/3 w-72 h-72 bg-gradient-to-br from-[#c97b5a] to-[#8f5638] opacity-20 dark:opacity-30 shadow-[0_20px_50px_rgba(201,169,106,0.3)]" />
       </div>
 
       <motion.div
@@ -74,3 +74,7 @@ export default function NotFound() {
     </div>
   );
 }
+
+
+
+

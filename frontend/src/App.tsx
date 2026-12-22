@@ -1,4 +1,4 @@
-import { useEffect, lazy, Suspense } from "react";
+﻿import { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
@@ -9,6 +9,8 @@ import Layout from "@/components/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Preloader from "@/components/Preloader";
 import CustomCursor from "@/components/effects/CustomCursor";
+import ScrollTimeline from "@/components/effects/ScrollTimeline";
+import { initSmoothScroll, destroySmoothScroll } from "@/lib/smoothScroll";
 import NotFound from "@/pages/NotFound";
 
 const Landing = lazy(() => import("@/pages/Landing"));
@@ -42,23 +44,25 @@ const queryClient = new QueryClient({
 
 function PageLoader() {
   return (
-    <div className="h-screen flex items-center justify-center bg-surface-50 dark:bg-[#0b0e18]">
+    <div className="h-screen flex items-center justify-center bg-[#FBF7EF] dark:bg-[#0C0B0A]">
       <div className="flex flex-col items-center gap-5">
-        {/* Logo mark */}
+        {/* Logo mark — a sheet crossed by a reading beam */}
         <div className="relative">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-600 flex items-center justify-center shadow-glow-brand">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          <div className="w-14 h-14 rounded-2xl bg-[#141311] dark:bg-[#171613] border border-[#302C27] flex items-center justify-center shadow-[0_10px_30px_rgba(201,169,106,0.22)]">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="5" y="3" width="14" height="18" rx="1.5" stroke="#F0EADE" strokeWidth="1.8" />
+              <path d="M8 8h8M8 11.5h8M8 15h5" stroke="#F0EADE" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
+              <path d="M2.5 12h19" stroke="#8FCDBA" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
           </div>
           {/* Glow ring */}
-          <div className="absolute inset-0 rounded-2xl bg-brand-500/20 blur-lg -z-10 scale-150" />
+          <div className="absolute inset-0 rounded-2xl bg-[#C9A96A]/15 blur-lg -z-10 scale-150" />
         </div>
         {/* Spinner */}
-        <div className="w-6 h-6 border-2 border-surface-200 dark:border-surface-700 border-t-brand-500 rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-[#D3CBB8] dark:border-[#3A352F] border-t-[#C9A96A] rounded-full animate-spin" />
         {/* Label */}
-        <p className="text-sm font-medium text-surface-400 dark:text-surface-500 tracking-wide">
-          Loading…
+        <p className="text-sm font-medium text-[#6B6459] dark:text-[#9A9387] tracking-wide font-mono text-xs uppercase">
+          Loading...
         </p>
       </div>
     </div>
@@ -133,18 +137,28 @@ export default function App() {
     fetchProfile();
   }, [fetchProfile]);
 
+  useEffect(() => {
+    initSmoothScroll();
+    return () => destroySmoothScroll();
+  }, []);
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
+          {/* Keyboard users can bypass the cinematic film entirely. */}
+          <a href="#main-content" className="skip-link">
+            Skip the film
+          </a>
           {/* Cinematic layer: cold-open preloader + film grain + custom cursor */}
           <Preloader />
           <CustomCursor />
-          <div className="dotfield" aria-hidden="true" />
+          <ScrollTimeline />
+          
           <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* ── Public routes (no per-route boundary needed) ── */}
-              <Route path="/" element={<PublicRoute><Landing /></PublicRoute>} />
+              <Route path="/" element={<Landing />} />
               <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
               <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
               <Route path="/verify-email/:token" element={<VerifyEmail />} />
@@ -283,14 +297,17 @@ export default function App() {
                 borderRadius: "12px",
                 fontSize: "13px",
                 fontWeight: "500",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.10)",
-                border: "1px solid rgba(0,0,0,0.06)",
+                fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                background: "#141311",
+                color: "#F0EADE",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
+                border: "1px solid #302C27",
               },
               success: {
-                iconTheme: { primary: "#10b981", secondary: "#fff" },
+                iconTheme: { primary: "#7FB08C", secondary: "#141311" },
               },
               error: {
-                iconTheme: { primary: "#ef4444", secondary: "#fff" },
+                iconTheme: { primary: "#E08A66", secondary: "#141311" },
               },
             }}
           />
@@ -299,3 +316,7 @@ export default function App() {
     </ErrorBoundary>
   );
 }
+
+
+
+

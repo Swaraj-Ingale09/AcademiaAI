@@ -1,20 +1,18 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useScroll, useSpring } from "framer-motion";
-import { EXPO_OUT, entranceDelay } from "@/lib/cinematic";
-import Magnetic from "@/components/motion/Magnetic";
 
 const LINKS = [
-  { label: "Manifesto", href: "#manifesto" },
-  { label: "Tools", href: "#tools" },
-  { label: "Process", href: "#process" },
-  { label: "Pricing", href: "#pricing" },
+  { label: "The sweep", href: "#sweep" },
+  { label: "Provenance", href: "#provenance" },
+  { label: "Instruments", href: "#tools" },
 ];
 
+/**
+ * Chamber console nav. A hairline bar that gains a surface once you leave
+ * the hero, so the sheet underneath never fights it for contrast.
+ */
 export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
-  const { scrollYProgress } = useScroll();
-  const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.4 });
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -24,66 +22,52 @@ export default function Nav() {
   }, []);
 
   return (
-    <motion.nav
-      initial={{ opacity: 0, y: -16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 2.5 * entranceDelay(1), duration: 0.7, ease: EXPO_OUT }}
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
-        scrolled ? "glass-veil border-b border-[var(--c-border)]" : "border-b border-transparent"
+    <nav
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+        scrolled
+          ? "border-b border-[#2A2440] bg-[#0A0813]/85 backdrop-blur-xl"
+          : "border-b border-transparent"
       }`}
       aria-label="Main navigation"
     >
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between px-6 py-3.5 lg:px-12">
-        {/* Brand */}
-        <a href="#" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--c-accent)] shadow-[0_0_16px_rgba(61,123,255,0.45)]">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+      <div className="mx-auto flex max-w-[1240px] items-center justify-between px-6 py-4 lg:px-12">
+        <Link to="/" className="group flex items-center gap-3">
+          <span className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[#2A2440] bg-[#14111F] transition-shadow duration-300 group-hover:shadow-[0_0_20px_rgba(108,75,255,0.45)]">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="5" y="3" width="14" height="18" rx="1.5" stroke="#EFEDF7" strokeWidth="1.8" />
+              <path d="M8 8h8M8 11.5h8M8 15h5" stroke="#EFEDF7" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
+              <path d="M2.5 12h19" stroke="#6C4BFF" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
           </span>
-          <span className="display text-[15px] font-extrabold tracking-tight text-[var(--c-ink)]">
-            Academia<span className="text-[var(--c-accent)]">AI</span>
+          <span className="p-display text-[19px] text-[#EFEDF7]">
+            Academia<span className="italic text-[#8E75FF]">AI</span>
           </span>
-        </a>
+        </Link>
 
-        {/* Links */}
-        <div className="hidden items-center gap-7 md:flex">
+        <div className="hidden items-center gap-8 md:flex">
           {LINKS.map((l) => (
             <a
               key={l.label}
               href={l.href}
-              className="text-[13px] font-medium text-[var(--c-muted)] transition-colors hover:text-[var(--c-ink)]"
+              className="text-[14px] text-[#9690B4] transition-colors hover:text-[#EFEDF7]"
             >
               {l.label}
             </a>
           ))}
         </div>
 
-        {/* CTAs */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Link
             to="/login"
-            className="hidden px-3 py-2 text-[13px] font-medium text-[var(--c-muted)] transition-colors hover:text-[var(--c-ink)] sm:block"
+            className="hidden px-3 py-2 text-[14px] text-[#9690B4] transition-colors hover:text-[#EFEDF7] sm:block"
           >
             Sign in
           </Link>
-          <Magnetic strength={0.25}>
-            <Link
-              to="/register"
-              className="rounded-full bg-[var(--c-accent)] px-4 py-2 text-[13px] font-semibold text-white transition-shadow hover:shadow-[0_0_20px_rgba(61,123,255,0.5)]"
-            >
-              Get started
-            </Link>
-          </Magnetic>
+          <Link to="/register" className="p-btn !px-5 !py-2.5 !text-[13px]">
+            Get started
+          </Link>
         </div>
       </div>
-
-      {/* Scroll progress as a signal thread under the bar */}
-      <motion.div
-        className="grad-rule absolute inset-x-0 bottom-0 h-px origin-left"
-        style={{ scaleX: progress }}
-        aria-hidden="true"
-      />
-    </motion.nav>
+    </nav>
   );
 }

@@ -94,13 +94,16 @@ api.interceptors.response.use(
 );
 
 export interface ScanSubmitResponse {
-  scan_id: string;
-  status: "submitted";
+  scan_id: number | string;
+  status: "pending" | "submitted";
+  message?: string;
 }
 
 export interface ScanStatusResponse {
-  scan_id: string;
-  status: "processing" | "completed" | "failed";
+  id: number;
+  scan_id?: string;
+  status: "pending" | "processing" | "completed" | "degraded" | "failed";
+  document_name?: string;
   overall_score: number;
   ai_generated_score: number;
   word_count: number;
@@ -109,16 +112,22 @@ export interface ScanStatusResponse {
   sources_searched: number;
   scanned_at: string;
   matches: {
+    id?: number;
     matched_text: string;
     source_url: string;
     source_title: string;
     source_snippet: string;
     similarity_score: number;
     match_type: string;
+    position_start?: number;
+    position_end?: number;
     confidence: number;
     engine: string;
   }[];
-  error?: string;
+  matches_count?: number;
+  ai_result?: { overall_score: number; confidence: number; model_version?: string } | null;
+  /** Non-null when an engine stage crashed/timed out — scores are partial. */
+  error?: string | null;
 }
 
 export const plagiarismApi = {

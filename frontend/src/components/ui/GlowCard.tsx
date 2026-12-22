@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+﻿import { type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/utils";
 
@@ -18,8 +18,8 @@ export default function GlowCard({
   delay = 0,
 }: GlowCardProps) {
   const glowStyles = {
-    indigo: "hover:shadow-[0_20px_60px_-15px_rgba(61,123,255,0.18)] hover:border-brand-500/25",
-    purple: "hover:shadow-[0_20px_60px_-15px_rgba(242,179,61,0.16)] hover:border-accent-500/25",
+    indigo: "hover:shadow-[0_20px_60px_-15px_rgba(201,169,106,0.18)] hover:border-brand-500/25",
+    purple: "hover:shadow-[0_20px_60px_-15px_rgba(203,163,91,0.16)] hover:border-accent-500/25",
     pink: "hover:shadow-[0_20px_60px_-15px_rgba(236,72,153,0.15)] hover:border-pink-500/20",
     none: "",
   };

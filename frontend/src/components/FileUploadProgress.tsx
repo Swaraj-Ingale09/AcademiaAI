@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+﻿import { motion } from "framer-motion";
 import { FileText, CheckCircle2, Loader2, X, AlertCircle } from "lucide-react";
 import { cn } from "@/utils";
 
@@ -121,7 +121,7 @@ export default function FileUploadProgress({
             isError
               ? "bg-gradient-to-r from-red-500 to-red-400"
               : isDone
-              ? "bg-gradient-to-r from-emerald-500 to-green-400"
+              ? "bg-gradient-to-r from-emerald-500 to-emerald-400"
               : "bg-gradient-to-r from-brand-400 via-brand-500 to-accent-400"
           )}
           initial={{ width: "0%" }}
@@ -219,3 +219,4 @@ export default function FileUploadProgress({
     </motion.div>
   );
 }
+

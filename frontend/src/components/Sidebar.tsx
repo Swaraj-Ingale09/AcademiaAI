@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuthStore } from "@/stores/authStore";
@@ -19,7 +19,6 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
-  Zap,
 } from "lucide-react";
 
 /* ─── Nav Structure ─── */
@@ -58,6 +57,17 @@ const navGroups = [
   },
 ];
 
+/* The mark: a sheet of paper crossed by a reading beam */
+function BeamMark({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="5" y="3" width="14" height="18" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M8 8h8M8 11.5h8M8 15h5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
+      <path d="M2.5 12h19" stroke="#8FCDBA" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 /* ─── Sidebar ─── */
 export default function Sidebar({
   collapsed,
@@ -74,15 +84,14 @@ export default function Sidebar({
   const { user, logout } = useAuthStore();
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const sidebarWidth = collapsed ? 64 : 256;
+  const sidebarWidth = collapsed ? 72 : 256;
 
   const SidebarContent = () => (
     <div className="flex h-full flex-col">
 
       {/* ── Logo ── */}
       <div className={cn(
-        "flex h-14 flex-shrink-0 items-center border-b",
-        "border-surface-200/80 dark:border-white/[0.06]",
+        "flex h-14 flex-shrink-0 items-center border-b border-[#2B2723]",
         collapsed ? "justify-center px-0" : "px-4 gap-2.5"
       )}>
         <Link
@@ -90,8 +99,8 @@ export default function Sidebar({
           className="flex items-center gap-2.5 overflow-hidden"
           onClick={onMobileClose}
         >
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-brand-600 shadow-glow-brand-sm">
-            <Zap className="h-4 w-4 text-white" strokeWidth={2.5} />
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-[#302C27] bg-[#171613] text-[#F0EADE] shadow-[0_0_20px_rgba(201,169,106,0.18)]">
+            <BeamMark size={15} />
           </div>
           <AnimatePresence>
             {!collapsed && (
@@ -102,8 +111,8 @@ export default function Sidebar({
                 transition={{ duration: 0.15 }}
                 className="overflow-hidden"
               >
-                <span className="whitespace-nowrap text-[15px] font-bold text-surface-900 dark:text-white tracking-tight">
-                  Academia<span className="text-brand-500">AI</span>
+                <span className="whitespace-nowrap font-display text-[17px] tracking-tight text-[#F0EADE]">
+                  Academia<span className="italic text-[#C9A96A]">AI</span>
                 </span>
               </motion.div>
             )}
@@ -181,7 +190,7 @@ export default function Sidebar({
                         className="tooltip top-1/2 -translate-y-1/2 z-50 pointer-events-none"
                       >
                         {item.label}
-                        <div className="absolute left-0 top-1/2 -translate-x-[3px] -translate-y-1/2 w-1.5 h-1.5 rotate-45 bg-surface-900 dark:bg-surface-700" />
+                        <div className="absolute left-0 top-1/2 -translate-x-[3px] -translate-y-1/2 w-1.5 h-1.5 rotate-45 bg-[#17140F] dark:bg-[#26231F]" />
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -214,23 +223,20 @@ export default function Sidebar({
       </div>
 
       {/* ── User Footer ── */}
-      <div className={cn(
-        "flex-shrink-0 border-t border-surface-200/80 dark:border-white/[0.06]",
-        "px-2 py-2.5"
-      )}>
+      <div className="flex-shrink-0 border-t border-[#2B2723] px-2 py-2.5">
         <div className={cn(
           "flex items-center gap-2.5 px-2.5 py-2 rounded-xl",
-          "hover:bg-surface-100 dark:hover:bg-surface-800/40 transition-colors duration-150",
+          "hover:bg-[#171613] transition-colors duration-150",
           collapsed && "justify-center"
         )}>
           {/* Avatar */}
           <div className="relative flex-shrink-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300 text-sm font-bold">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1D1B18] text-[#C9A96A] text-sm font-bold border border-[#302C27]">
               {(user?.username || user?.email || "U")[0].toUpperCase()}
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping-slow" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#121629]" />
+              <span className="absolute inline-flex h-full w-full rounded-full bg-[#7FB08C] opacity-75 animate-ping-slow" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#7FB08C] border-2 border-[#0C0B0A]" />
             </span>
           </div>
 
@@ -240,12 +246,13 @@ export default function Sidebar({
                 initial={{ opacity: 0, width: 0 }}
                 animate={{ opacity: 1, width: "auto" }}
                 exit={{ opacity: 0, width: 0 }}
+                transition={{ duration: 0.15 }}
                 className="min-w-0 flex-1 overflow-hidden"
               >
-                <p className="truncate text-[13px] font-semibold text-surface-900 dark:text-white">
+                <p className="truncate text-[13px] font-semibold text-[#F0EADE]">
                   {user?.username || user?.email?.split("@")[0]}
                 </p>
-                <p className="truncate text-[11px] text-surface-400 dark:text-surface-500">
+                <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-[#857E72]">
                   {user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "User"}
                 </p>
               </motion.div>
@@ -262,7 +269,7 @@ export default function Sidebar({
                   logout();
                   window.location.href = "/login";
                 }}
-                className="flex-shrink-0 rounded-lg p-1.5 text-surface-400 transition-all duration-150 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 dark:text-surface-500"
+                className="flex-shrink-0 rounded-lg p-1.5 text-[#857E72] transition-all duration-150 hover:bg-[#E08A66]/10 hover:text-[#E08A66]"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -284,8 +291,8 @@ export default function Sidebar({
         className={cn(
           "fixed left-0 top-0 h-screen z-40",
           "hidden lg:flex flex-col",
-          "bg-white dark:bg-[#121629]",
-          "border-r border-surface-200/80 dark:border-white/[0.06]",
+          "bg-[#0E0D0B]",
+          "border-r border-[#2B2723]",
           "overflow-hidden"
         )}
       >
@@ -302,7 +309,7 @@ export default function Sidebar({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
               onClick={onMobileClose}
             />
 
@@ -315,8 +322,8 @@ export default function Sidebar({
               style={{ width: 256 }}
               className={cn(
                 "fixed left-0 top-0 h-screen z-50 flex flex-col",
-                "bg-white dark:bg-[#121629]",
-                "border-r border-surface-200/80 dark:border-white/[0.06]",
+                "bg-[#0E0D0B]",
+                "border-r border-[#2B2723]",
                 "lg:hidden"
               )}
             >
