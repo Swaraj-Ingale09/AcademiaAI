@@ -104,7 +104,7 @@ export default function ForgotPassword() {
   const steps = ["Email", "Verify", "Password"];
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b0e18] via-[#121629] to-[#0b0e18] px-4 py-12">
+    <div className="ink-chapter relative min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b0e18] via-[#121629] to-[#0b0e18] px-4 py-12">
       {/* Living-Manuscript atmosphere — aurora mesh + ink blots + drifting glyphs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="aurora absolute inset-0 opacity-70" />
@@ -137,7 +137,7 @@ export default function ForgotPassword() {
 
           {/* Logo */}
           <div className="lens-in flex items-center justify-center gap-3 mb-8" style={{ animationDelay: "0.1s" }}>
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-[0_0_32px_rgba(61,123,255,0.35)]">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-[0_0_32px_rgba(125,101,68,0.35)]">
               <span className="text-xl font-extrabold text-white">A</span>
             </div>
             <span className="text-xl font-bold text-white tracking-tight">
@@ -151,7 +151,7 @@ export default function ForgotPassword() {
             {steps.map((s, i) => (
               <div key={s} className="flex items-center gap-2">
                 <div
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all duration-300 ${
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition duration-300 ${
                     step === i + 1
                       ? "bg-brand-500/25 border border-brand-400/40 text-brand-300"
                       : step > i + 1
@@ -174,7 +174,7 @@ export default function ForgotPassword() {
                 </div>
                 {i < steps.length - 1 && (
                   <div
-                    className={`w-6 h-px transition-all duration-300 ${
+                    className={`w-6 h-px transition duration-300 ${
                       step > i + 1 ? "bg-accent-400/60" : "bg-white/10"
                     }`}
                   />
@@ -218,7 +218,7 @@ export default function ForgotPassword() {
               <motion.div key="step1" variants={slideVariants} initial="enter" animate="center" exit="exit">
                 <h1 className="font-display tracking-tight text-2xl font-bold text-white text-center mb-1.5">Forgot Password?</h1>
                 <p className="text-slate-400 text-sm text-center mb-7 leading-relaxed">
-                  Enter your email and we'll send you a 6-digit verification code.
+                  Enter your email and we&apos;ll send you a 6-digit verification code.
                 </p>
 
                 <form onSubmit={handleRequest} className="space-y-5">
@@ -230,7 +230,7 @@ export default function ForgotPassword() {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all text-sm"
+                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition text-sm"
                         placeholder="you@university.edu"
                         required
                       />
@@ -255,7 +255,7 @@ export default function ForgotPassword() {
               <motion.div key="step2" variants={slideVariants} initial="enter" animate="center" exit="exit">
                 <h1 className="font-display tracking-tight text-2xl font-bold text-white text-center mb-1.5">Verify Code</h1>
                 <p className="text-slate-400 text-sm text-center mb-7 leading-relaxed">
-                  We've sent a 6-digit code to{" "}
+                  We&apos;ve sent a 6-digit code to{" "}
                   <span className="text-brand-300 font-medium">{email}</span>. Enter it below.
                 </p>
 
@@ -270,7 +270,7 @@ export default function ForgotPassword() {
                         maxLength={6}
                         value={token}
                         onChange={(e) => setToken(e.target.value.replace(/\D/g, ""))}
-                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all text-center text-2xl tracking-[0.5em] font-mono"
+                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition text-center text-2xl tracking-[0.5em] font-mono"
                         required
                       />
                     </div>
@@ -316,7 +316,7 @@ export default function ForgotPassword() {
                         type={showPass ? "text" : "password"}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        className="w-full pl-11 pr-12 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all text-sm"
+                        className="w-full pl-11 pr-12 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition text-sm"
                         placeholder="Enter new password"
                         required
                         minLength={8}
@@ -341,7 +341,7 @@ export default function ForgotPassword() {
                         type={showPass ? "text" : "password"}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all text-sm"
+                        className="w-full pl-11 pr-4 py-3 rounded-xl border border-white/10 bg-white/5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition text-sm"
                         placeholder="Confirm new password"
                         required
                         minLength={8}

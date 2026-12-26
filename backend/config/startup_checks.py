@@ -52,7 +52,7 @@ def run_startup_checks(is_production: bool = False):
     try:
         from django.db import connection
         connection.ensure_connection()
-        logger.info('Database connection: OK')
+        logger.debug('Database connection: OK')
     except Exception as e:
         errors.append(f'Database connection failed: {e}')
 
@@ -63,14 +63,17 @@ def run_startup_checks(is_production: bool = False):
             import redis
             r = redis.from_url(redis_url, socket_connect_timeout=3)
             r.ping()
-            logger.info('Redis connection: OK')
+            logger.debug('Redis connection: OK')
         except Exception as e:
             warnings.append(f'Redis connection failed: {e} (cache and sessions will fall back)')
 
-    # Print results
+    # Print results. In development a missing optional var or a stopped Redis
+    # is the normal state — report warnings at DEBUG so every boot doesn't
+    # spam the console. Real problems (errors) stay loud in both modes.
+    report = logger.warning if is_production else logger.debug
     if warnings:
         for w in warnings:
-            logger.warning(f'[STARTUP] WARNING: {w}')
+            report(f'[STARTUP] WARNING: {w}')
 
     if errors:
         for e in errors:
@@ -81,6 +84,6 @@ def run_startup_checks(is_production: bool = False):
         else:
             logger.error('[STARTUP] Errors found but continuing (development mode)')
     else:
-        logger.info('[STARTUP] All checks passed')
+        logger.debug('[STARTUP] All checks passed')
 
     return {'errors': errors, 'warnings': warnings}

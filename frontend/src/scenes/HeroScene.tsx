@@ -5,11 +5,21 @@ import { EffectComposer, Bloom, FXAA } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { cinematic } from "@/lib/cinematic";
 
-/* ── Palette (Living Manuscript) ── */
-const ACCENT = "#3d7bff";  // luminous azure
-const SIGNAL = "#f2b33d";  // scholar gold
-const HOT = "#c97b5a";     // clay
-const PAPER = "#f0e9da";   // parchment sheets
+/* ── Palette (Living Manuscript) ──
+   Mirrors the `.ink-chapter` tokens in cinematic.css so the scene and the
+   DOM can never drift apart. Azure is reserved for the focal core; warm
+   parchment/gold carry the rest, which is what keeps the frame reading as
+   "midnight ink + scholar gold" rather than a generic blue tech demo. */
+const ACCENT = "#3d7bff";  // --c-accent — azure
+const SIGNAL = "#f2b33d";  // --c-gold   — scholar gold
+const HOT = "#c97b5a";     // --c-clay
+const PAPER = "#f6f1e6";   // ivory — the parchment chapters' background
+/* Additive materials over a blue-black base: the base already carries
+   ~0.09 in blue, so a *pale* warm tint spends its alpha lifting blue too
+   and cancels to neutral grey. Saturation is what out-runs the base —
+   hence a fully-saturated warm and a moderately cool one. */
+const BEAM_COOL = "#7fa5ff"; // azure
+const BEAM_WARM = "#ffab60"; // gold pushed toward amber
 
 /* ── Camera keyframes: wide establish → dolly in → lateral track → crane out ── */
 type Key = { t: number; pos: [number, number, number]; look: [number, number, number]; fov: number };
@@ -55,9 +65,12 @@ function CameraRig() {
     target.pos.y += Math.sin(t * 0.23) * 0.03;
 
     const dt = Math.min(d, 0.1);
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, target.pos.x, 3.2, dt);
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, target.pos.y, 3.2, dt);
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, target.pos.z, 3.2, dt);
+    // Tighter damp: the scroll timeline already smooths (scrub 0.4), so a
+    // lazy 3.2 stacked a second lag on top and the camera felt like it was
+    // chasing the scrollbar. 5.5 tracks the scrub while still killing jitter.
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, target.pos.x, 5.5, dt);
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, target.pos.y, 5.5, dt);
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, target.pos.z, 5.5, dt);
     camera.lookAt(target.look);
 
     const cam = camera as THREE.PerspectiveCamera;
@@ -93,10 +106,10 @@ function PaperSheet({ base }: { base: [number, number, number] }) {
       <boxGeometry args={[0.85, 0.006, 1.15]} />
       <meshStandardMaterial
         color={PAPER}
-        roughness={0.55}
-        metalness={0.05}
-        emissive={ACCENT}
-        emissiveIntensity={0.05}
+        roughness={0.6}
+        metalness={0.04}
+        emissive="#c9b48a"
+        emissiveIntensity={0.14}
       />
     </mesh>
   );
@@ -213,9 +226,9 @@ function DataMotes() {
       </bufferGeometry>
       <pointsMaterial
         size={0.035}
-        color={ACCENT}
+        color="#a9c2ff"
         transparent
-        opacity={0.75}
+        opacity={0.7}
         sizeAttenuation
         depthWrite={false}
         blending={THREE.AdditiveBlending}
@@ -224,15 +237,31 @@ function DataMotes() {
   );
 }
 
-/* ── Fake volumetric light beams ── */
-function Beam({ position, color, rot = 0 }: { position: [number, number, number]; color: string; rot?: number }) {
+/* ── Fake volumetric light beams ──
+   Each beam carries its own opacity: additive light only reads as *light*
+   once it lifts the blue-black base by a visible amount. At a flat 0.035
+   the warm shaft accumulated into a grey-taupe slab instead of a warm glow,
+   so the warm side runs stronger than the cool side. */
+function Beam({
+  position,
+  color,
+  rot = 0,
+  opacity = 0.045,
+  radius = 0.95,
+}: {
+  position: [number, number, number];
+  color: string;
+  rot?: number;
+  opacity?: number;
+  radius?: number;
+}) {
   return (
     <mesh position={position} rotation={[0, rot, 0]}>
-      <coneGeometry args={[1.5, 6, 24, 1, true]} />
+      <coneGeometry args={[radius, 6, 24, 1, true]} />
       <meshBasicMaterial
         color={color}
         transparent
-        opacity={0.05}
+        opacity={opacity}
         side={THREE.DoubleSide}
         depthWrite={false}
         blending={THREE.AdditiveBlending}
@@ -256,14 +285,18 @@ function Scene() {
     <>
       <CameraRig />
 
-      {/* Lighting: cool ambient + warm practicals + accent gels */}
-      <ambientLight intensity={0.35} />
-      <directionalLight position={[4, 8, 5]} intensity={0.7} color="#fff5e0" />
-      <pointLight position={[-5, 3, 2]} intensity={18} color={ACCENT} distance={14} />
-      <pointLight position={[5, 2, -3]} intensity={10} color={SIGNAL} distance={12} />
-      <pointLight position={[0, 5, 4]} intensity={6} color="#fff0d8" distance={12} />
+      {/* Lighting: cool ambient + warm practicals + accent gels.
+          The azure gel used to run at intensity 18 and bleached the
+          parchment sheets grey-blue; the warm sources now carry them. */}
+      <ambientLight intensity={0.45} />
+      <directionalLight position={[4, 8, 5]} intensity={0.9} color="#fff5e0" />
+      <pointLight position={[-5, 3, 2]} intensity={9} color={ACCENT} distance={14} />
+      <pointLight position={[5, 2, -3]} intensity={13} color={SIGNAL} distance={12} />
+      <pointLight position={[0, 5, 4]} intensity={9} color="#fff0d8" distance={12} />
 
-      {/* Reflective-dark grid floor */}
+      {/* Reflective-dark grid floor — cell lines are the border token, the
+          section lines are azure pulled toward it so the floor reads as an
+          instrument rule rather than a neon web. */}
       <Grid
         position={[0, -0.6, 0]}
         args={[40, 40]}
@@ -271,8 +304,8 @@ function Scene() {
         cellThickness={0.6}
         cellColor="#2a3048"
         sectionSize={3.5}
-        sectionThickness={1}
-        sectionColor={ACCENT}
+        sectionThickness={0.7}
+        sectionColor="#2f4f96"
         fadeDistance={26}
         infiniteGrid
       />
@@ -283,8 +316,8 @@ function Scene() {
       ))}
       <DataMotes />
 
-      <Beam position={[-4.5, 2.5, -3]} color={ACCENT} rot={0.4} />
-      <Beam position={[4.5, 2.5, -4]} color={SIGNAL} rot={-0.5} />
+      <Beam position={[-4.5, 2.5, -3]} color={BEAM_COOL} rot={0.4} opacity={0.13} />
+      <Beam position={[4.5, 2.5, -4]} color={BEAM_WARM} rot={-0.5} opacity={0.22} />
 
       <Sparkles count={70} scale={[14, 6, 10]} position={[0, 2.5, 0]} size={1.6} speed={0.35} opacity={0.45} color="#fff0d8" />
 
@@ -293,14 +326,83 @@ function Scene() {
   );
 }
 
+/* Adaptive quality: tier 0 = full (dpr 1.25 + Bloom + FXAA),
+   tier 1 = dpr 1.0 + Bloom + FXAA — weak/integrated GPUs keep the look and
+             give up resolution instead, which measured as the real cost;
+   tier 2 = dpr 0.85 + FXAA only (software rasterisers — Bloom must go). */
+const TIER_DPR = [1.25, 1.0, 0.85] as const;
+
+/**
+ * Start where the hardware actually belongs.
+ *
+ * <Governor> only reacts *after* ~0.75s of sustained sub-42fps, so a weak GPU
+ * pays for the full tier through the entire entrance choreography — measured
+ * at 80fps (vs 240fps for the rest of the page) on Intel UHD, because it was
+ * shading 1944×1215 plus a mipmap Bloom chain every frame. Reading the
+ * renderer string once up front removes that whole warm-up penalty.
+ */
+function detectTier(): number {
+  if (typeof document === "undefined") return 0;
+  try {
+    const c = document.createElement("canvas");
+    const gl = (c.getContext("webgl2", { powerPreference: "high-performance" }) ||
+      c.getContext("webgl")) as WebGLRenderingContext | null;
+    if (!gl) return 2;
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = ext
+      ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+      : String(gl.getParameter(gl.RENDERER));
+    /* Free the probe context immediately — holding it would compete with the
+       real scene for the GPU's context/memory budget. */
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+
+    if (/swiftshader|software|basic render|llvmpipe/i.test(renderer)) return 2;
+    if (/uhd graphics|hd graphics/i.test(renderer)) return 1;
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Measures real frame times; steps quality down only when genuinely slow. */
+function Governor({ onDown }: { onDown: () => void }) {
+  const warm = useRef(0);
+  const sum = useRef(0);
+  const n = useRef(0);
+  const rest = useRef(0);
+  useFrame((_, delta) => {
+    /* Ignore mount/shader-compile/resume spikes — only steady-state counts */
+    if (!(delta > 0) || delta > 0.1) return;
+    if (warm.current < 20) { warm.current++; return; }
+    sum.current += delta;
+    n.current++;
+    if (n.current < 30) return;
+    const avg = sum.current / n.current;
+    sum.current = 0;
+    n.current = 0;
+    if (rest.current > 0) { rest.current--; return; }
+    /* < ~42fps sustained → step down, with a cooldown between steps.
+       20+30 frames ≈ 0.75s to the first downgrade, so a weak GPU stops
+       stuttering before the entrance choreography is even finished. */
+    if (avg > 1 / 42) { rest.current = 1; onDown(); }
+  });
+  return null;
+}
+
 /**
  * HeroCanvas — targeted 3D for the landing hero only.
  * Pauses when scrolled out of view (IntersectionObserver → frameloop switch).
+ * Auto-degrades GPU quality on weak hardware via <Governor>.
  */
 export default function HeroScene() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
-  const [dpr, setDpr] = useState(1.6);
+  const [tier, setTier] = useState(detectTier);
+  /* Bumped to remount the scene if a lost WebGL context is never restored */
+  const [ctxKey, setCtxKey] = useState(0);
+
+  const downgrade = () => setTier((t) => Math.min(t + 1, TIER_DPR.length - 1));
+  const restoreTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -308,30 +410,66 @@ export default function HeroScene() {
     const io = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.05 });
     io.observe(el);
     const url = new URLSearchParams(window.location.search);
-    if (url.get("dpr") === "1") setDpr(1);
-    return () => io.disconnect();
+    if (url.get("dpr") === "1") setTier(1);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(restoreTimer.current);
+    };
   }, []);
+
+  /**
+   * Hardening for integrated GPUs: they drop WebGL contexts under memory
+   * pressure far more often than discrete cards. Without `preventDefault()`
+   * the browser never restores the context and the hero goes permanently
+   * black — so allow the automatic restore, and remount the whole scene if
+   * it doesn't come back within 3s.
+   */
+  const onCreated = ({ gl }: { gl: THREE.WebGLRenderer }) => {
+    const el = gl.domElement;
+    el.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      window.clearTimeout(restoreTimer.current);
+      restoreTimer.current = window.setTimeout(() => setCtxKey((k) => k + 1), 3000);
+    });
+    el.addEventListener("webglcontextrestored", () => window.clearTimeout(restoreTimer.current));
+  };
+
+  const dpr = TIER_DPR[tier];
 
   return (
     <div ref={wrapRef} className="absolute inset-0" aria-hidden="true">
       <Canvas
+        key={ctxKey}
         dpr={[1, dpr]}
         frameloop={visible ? "always" : "never"}
         camera={{ position: [0, 1.9, 7.2], fov: 54, near: 0.1, far: 60 }}
         gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
+        onCreated={onCreated}
       >
         <Scene />
-        <EffectComposer multisampling={0}>
-          <Bloom intensity={0.85} luminanceThreshold={0.55} luminanceSmoothing={0.2} mipmapBlur />
-          <FXAA />
-        </EffectComposer>
+        <Governor onDown={downgrade} />
+        {/* Bloom survives down to tier 1 (separate composers: EffectComposer
+            types its children as ReactElement, no conditional false). It is
+            dropped only at tier 2, where there is no fill-rate to spare. */}
+        {tier < 2 ? (
+          <EffectComposer multisampling={0}>
+            {/* Gentle, high-threshold bloom: only true highlights (core,
+                motes, sparkles) glow — never the beams/grid slabs. */}
+            <Bloom intensity={0.55} luminanceThreshold={0.72} luminanceSmoothing={0.25} mipmapBlur />
+            <FXAA />
+          </EffectComposer>
+        ) : (
+          <EffectComposer multisampling={0}>
+            <FXAA />
+          </EffectComposer>
+        )}
       </Canvas>
       {/* CSS vignette instead of a shader pass */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse 90% 80% at 50% 45%, transparent 55%, rgba(15,14,18,0.55) 100%)",
+            "radial-gradient(ellipse 90% 80% at 50% 45%, transparent 55%, rgba(11,14,24,0.62) 100%)",
         }}
       />
     </div>

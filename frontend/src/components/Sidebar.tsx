@@ -59,24 +59,34 @@ const navGroups = [
 ];
 
 /* ─── Sidebar ─── */
-export default function Sidebar({
+
+/**
+ * The sidebar body.
+ *
+ * IMPORTANT: this must stay a module-level component. It used to be declared
+ * inline inside `Sidebar` as `const SidebarContent = () => (...)`, which gave
+ * React a brand-new component type on every render. Any state change (hover
+ * enter/leave, tooltip, route change) then unmounted and remounted the whole
+ * subtree, replaying every entrance animation and visibly "flashing" the nav.
+ */
+function SidebarContent({
   collapsed,
   onToggle,
-  mobileOpen,
   onMobileClose,
+  user,
+  logout,
+  location,
 }: {
   collapsed: boolean;
   onToggle: () => void;
-  mobileOpen?: boolean;
   onMobileClose?: () => void;
+  user: { username?: string; email?: string; role?: string } | null;
+  logout: () => void;
+  location: { pathname: string };
 }) {
-  const location = useLocation();
-  const { user, logout } = useAuthStore();
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const sidebarWidth = collapsed ? 64 : 256;
-
-  const SidebarContent = () => (
+  return (
     <div className="flex h-full flex-col">
 
       {/* ── Logo ── */}
@@ -86,7 +96,7 @@ export default function Sidebar({
         collapsed ? "justify-center px-0" : "px-4 gap-2.5"
       )}>
         <Link
-          to="/dashboard"
+          to="/"
           className="flex items-center gap-2.5 overflow-hidden"
           onClick={onMobileClose}
         >
@@ -262,7 +272,7 @@ export default function Sidebar({
                   logout();
                   window.location.href = "/login";
                 }}
-                className="flex-shrink-0 rounded-lg p-1.5 text-surface-400 transition-all duration-150 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 dark:text-surface-500"
+                className="flex-shrink-0 rounded-lg p-1.5 text-surface-400 transition duration-150 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10 dark:text-surface-500"
                 title="Sign out"
                 aria-label="Sign out"
               >
@@ -274,6 +284,33 @@ export default function Sidebar({
       </div>
     </div>
   );
+}
+
+/* ─── Shell (desktop rail + mobile drawer) ─── */
+
+export default function Sidebar({
+  collapsed,
+  onToggle,
+  mobileOpen,
+  onMobileClose,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
+}) {
+  const location = useLocation();
+  const { user, logout } = useAuthStore();
+
+  const sidebarWidth = collapsed ? 64 : 256;
+  const contentProps = {
+    collapsed,
+    onToggle,
+    onMobileClose,
+    user,
+    logout,
+    location,
+  };
 
   return (
     <>
@@ -289,7 +326,7 @@ export default function Sidebar({
           "overflow-hidden"
         )}
       >
-        <SidebarContent />
+        <SidebarContent {...contentProps} />
       </motion.aside>
 
       {/* ── Mobile Drawer ── */}
@@ -302,7 +339,7 @@ export default function Sidebar({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-40 bg-black/50 lg:hidden"
               onClick={onMobileClose}
             />
 
@@ -320,7 +357,7 @@ export default function Sidebar({
                 "lg:hidden"
               )}
             >
-              <SidebarContent />
+              <SidebarContent {...contentProps} />
             </motion.aside>
           </>
         )}

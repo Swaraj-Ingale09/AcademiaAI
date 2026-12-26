@@ -28,6 +28,22 @@ def clear_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def ai_service_defaults(monkeypatch):
+    """Offline-by-default AI settings for the whole suite.
+
+    * GROQ_DAILY_REQUEST_LIMIT=0 — the org-level Groq guard reads a real
+      Redis counter; tests must never depend on (or exhaust) a developer's
+      local quota. Quota tests re-enable it per-test.
+    * GRAMMAR_ENGINE=llm — the shipped default is ``hybrid`` (LanguageTool
+      first), which would fire real HTTP during grammar tests. Existing
+      tests mock the LLM path; LanguageTool tests opt into their own
+      engine per-test.
+    """
+    monkeypatch.setenv("GROQ_DAILY_REQUEST_LIMIT", "0")
+    monkeypatch.setenv("GRAMMAR_ENGINE", "llm")
+
+
 @pytest.fixture
 def api_client():
     return APIClient()

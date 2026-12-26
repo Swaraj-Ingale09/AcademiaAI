@@ -98,7 +98,7 @@ export default function Pricing() {
 
                 <Link
                   to="/register"
-                  className={`block rounded-xl px-5 py-3 text-center text-[13px] font-semibold transition-all duration-300 ${
+                  className={`block rounded-xl px-5 py-3 text-center text-[13px] font-semibold transition duration-300 ${
                     plan.popular
                       ? "bg-[var(--c-accent)] text-white shadow-[0_0_24px_rgba(61,123,255,0.4)] hover:shadow-[0_0_36px_rgba(61,123,255,0.55)]"
                       : "border border-[var(--c-border)] text-[var(--c-ink)] hover:border-[var(--c-accent)]"

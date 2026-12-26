@@ -24,7 +24,7 @@ export default function AmbientField({ className = "", density = 46 }: AmbientFi
     let raf = 0;
     let w = 0;
     let h = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 
     type Mote = { x: number; y: number; r: number; v: number; hue: "accent" | "signal" | "muted" };
     let motes: Mote[] = [];
@@ -62,21 +62,29 @@ export default function AmbientField({ className = "", density = 46 }: AmbientFi
         ctx.fill();
       }
 
-      // faint proximity links
+      // Faint proximity links — batched into alpha buckets so the whole field
+      // costs 4 stroke() calls instead of one per pair (≈1000 at density 46,
+      // each of which re-sets strokeStyle and re-submits a path).
+      const R2 = 90 * 90;
+      const BUCKETS = 4;
+      const paths: Path2D[] = Array.from({ length: BUCKETS }, () => new Path2D());
       for (let i = 0; i < motes.length; i++) {
         for (let j = i + 1; j < motes.length; j++) {
           const dx = motes[i].x - motes[j].x;
           const dy = motes[i].y - motes[j].y;
           const d2 = dx * dx + dy * dy;
-          if (d2 < 90 * 90) {
-            ctx.beginPath();
-            ctx.moveTo(motes[i].x, motes[i].y);
-            ctx.lineTo(motes[j].x, motes[j].y);
-            ctx.strokeStyle = `rgba(154,152,160,${0.1 * (1 - d2 / (90 * 90))})`;
-            ctx.lineWidth = 0.5;
-            ctx.stroke();
-          }
+          if (d2 >= R2) continue;
+          const b = Math.min(BUCKETS - 1, Math.floor(((1 - d2 / R2) * BUCKETS)));
+          const p = paths[b];
+          p.moveTo(motes[i].x, motes[i].y);
+          p.lineTo(motes[j].x, motes[j].y);
         }
+      }
+      ctx.lineWidth = 0.5;
+      for (let b = 0; b < BUCKETS; b++) {
+        if (!paths[b]) continue;
+        ctx.strokeStyle = `rgba(154,152,160,${(0.1 * (b + 0.5)) / BUCKETS})`;
+        ctx.stroke(paths[b]);
       }
 
       raf = requestAnimationFrame(tick);

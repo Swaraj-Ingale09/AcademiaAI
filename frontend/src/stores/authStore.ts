@@ -1,6 +1,9 @@
 import { create } from "zustand";
-import type { User, Tokens } from "@/types";
+import type { User, Tokens, RegisterResponse } from "@/types";
 import api from "@/services/api";
+
+// Shared in-flight /auth/profile/ promise — see fetchProfile below.
+let profileRequest: Promise<void> | null = null;
 
 interface AuthState {
   user: User | null;
@@ -14,7 +17,7 @@ interface AuthState {
     password_confirm: string;
     university: string;
     role: string;
-  }) => Promise<void>;
+  }) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
   fetchProfile: () => Promise<void>;
   updateUser: (user: User) => void;
@@ -43,10 +46,11 @@ export const useAuthStore = create<AuthState>((set) => ({
     // Tokens are also returned in the response body and stored in localStorage for
     // the transition period.
     // TODO: Remove localStorage storage once all clients migrated to httpOnly cookies
-    const res = await api.post("/auth/register/", data);
+    const res = await api.post<RegisterResponse>("/auth/register/", data);
     const tokens: Tokens = res.data.tokens;
     localStorage.setItem("tokens", JSON.stringify(tokens));
     set({ tokens, user: res.data.user });
+    return res.data;
   },
 
   logout: async () => {
@@ -62,19 +66,34 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  fetchProfile: async () => {
-    try {
-      const tokens: Tokens | null = JSON.parse(localStorage.getItem("tokens") || "null");
-      if (!tokens?.access) {
-        set({ loading: false });
-        return;
+  fetchProfile: () => {
+    // One in-flight profile fetch shared by every caller: React StrictMode's
+    // double-mount was firing two /auth/profile/ requests per page load.
+    if (profileRequest) return profileRequest;
+    profileRequest = (async () => {
+      try {
+        const tokens: Tokens | null = JSON.parse(localStorage.getItem("tokens") || "null");
+        if (!tokens?.access) {
+          set({ loading: false });
+          return;
+        }
+        const res = await api.get("/auth/profile/");
+        set({ user: res.data, loading: false });
+      } catch (err: any) {
+        // Only a real auth failure ends the session. Network errors and rate
+        // limits must not wipe credentials — nuking the session on every blip
+        // is what fed the profile→refresh→reload loop.
+        if (err?.response?.status === 401 || err?.response?.status === 403) {
+          localStorage.removeItem("tokens");
+          set({ user: null, tokens: null, loading: false });
+        } else {
+          set({ loading: false });
+        }
+      } finally {
+        profileRequest = null;
       }
-      const res = await api.get("/auth/profile/");
-      set({ user: res.data, loading: false });
-    } catch {
-      localStorage.removeItem("tokens");
-      set({ user: null, tokens: null, loading: false });
-    }
+    })();
+    return profileRequest;
   },
 
   updateUser: (user) => set({ user }),

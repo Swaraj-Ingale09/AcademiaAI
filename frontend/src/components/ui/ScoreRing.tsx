@@ -15,7 +15,7 @@ function getScoreColor(score: number): { stroke: string; text: string } {
   if (score < 40) return { stroke: "#84cc16", text: "text-lime-500" };
   if (score < 60) return { stroke: "#eab308", text: "text-yellow-500" };
   if (score < 80) return { stroke: "#f97316", text: "text-orange-500" };
-  return { stroke: "#ef4444", text: "text-red-500" };
+  return { stroke: "#8e4a4a", text: "text-red-500" };
 }
 
 export default function ScoreRing({

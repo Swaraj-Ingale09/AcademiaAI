@@ -1,14 +1,23 @@
 import logging
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Count, F
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .models import PlagiarismScan, PlagiarismMatch
-from .serializers import PlagiarismScanSerializer, PlagiarismCheckSerializer
+from .serializers import (
+    PlagiarismScanSerializer,
+    PlagiarismScanListSerializer,
+    PlagiarismCheckSerializer,
+)
 from .tasks import run_plagiarism_scan
 from services.scan_service import PlagiarismCheckService
 from core.permissions import IsEmailVerified
 
 logger = logging.getLogger("apps")
+User = get_user_model()
 
 
 class PlagiarismCheckView(APIView):
@@ -119,10 +128,30 @@ class PlagiarismCheckView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Coerce: a list/int here used to reach the ORM and 500, and values
+        # over 255 blew up on Postgres varchar(255).
         document_name = request.data.get("document_name", "Untitled Document")
+        if not isinstance(document_name, str) or not document_name.strip():
+            document_name = "Untitled Document"
+        document_name = document_name.strip()[:255]
+
+        def _dispatch_after_commit():
+            """Real-broker path: queue only after the row + quota charge commit.
+
+            Dispatching inside the transaction let the worker race the commit
+            (it found no row and dropped the scan). If the broker is down the
+            scan would now commit-but-never-run, so refund the credit here.
+            """
+            try:
+                run_plagiarism_scan.delay(scan.id, text, request.user.id, document_name)
+            except Exception:
+                logger.error(f"Failed to queue scan {scan.id}", exc_info=True)
+                PlagiarismScan.objects.filter(id=scan.id).update(status="failed")
+                User.objects.filter(id=request.user.id).update(
+                    scans_this_month=F("scans_this_month") - 1
+                )
 
         try:
-            from django.db import transaction
             with transaction.atomic():
                 scan = PlagiarismScan.objects.create(
                     user=request.user,
@@ -133,7 +162,14 @@ class PlagiarismCheckView(APIView):
                 )
                 request.user.increment_scans()
 
-            run_plagiarism_scan.delay(scan.id, text, request.user.id, document_name)
+                if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
+                    # Dev/test: no broker — run inline on this same connection
+                    # (it sees the uncommitted row). A dispatch failure raises
+                    # inside the atomic block, so the whole thing — credit
+                    # included — rolls back (tests assert exactly that).
+                    run_plagiarism_scan.delay(scan.id, text, request.user.id, document_name)
+                else:
+                    transaction.on_commit(_dispatch_after_commit)
 
             return Response(
                 {"scan_id": scan.id, "status": "pending", "message": "Scan submitted for processing"},
@@ -148,12 +184,15 @@ class PlagiarismCheckView(APIView):
 
 
 class PlagiarismHistoryView(generics.ListAPIView):
-    serializer_class = PlagiarismScanSerializer
+    serializer_class = PlagiarismScanListSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return PlagiarismScan.objects.filter(user=self.request.user).prefetch_related(
-            "matches"
+        # annotate instead of prefetch: the list serializer only needs the
+        # match COUNT — prefetching whole match rows shipped every match's
+        # text for every history entry just to count them.
+        return PlagiarismScan.objects.filter(user=self.request.user).annotate(
+            _matches_count=Count("matches")
         )
 
 
@@ -186,19 +225,48 @@ class ScanStatusView(APIView):
             "overall_score": scan.overall_score,
             "ai_generated_score": scan.ai_generated_score,
             "word_count": scan.word_count,
+            "sentence_count": scan.sentence_count,
             "sources_searched": scan.sources_searched,
             "scan_duration_ms": scan.scan_duration_ms,
             "scanned_at": scan.scanned_at,
+            "matches": [],
+            "matches_count": 0,
+            "ai_result": None,
+            # Non-null only when a stage crashed/timed out — never report a
+            # silent "0% clean" for a failed engine.
+            "error": None,
         }
 
-        if scan.status == "completed":
-            data["matches_count"] = scan.matches.count()
-            data["ai_result"] = None
+        if scan.status in ("completed", "degraded"):
+            matches = scan.matches.all().order_by("-similarity_score")
+            data["matches_count"] = matches.count()
+            data["matches"] = [
+                {
+                    "id": m.id,
+                    "matched_text": m.matched_text,
+                    "source_url": m.source_url,
+                    "source_title": m.source_title,
+                    "source_snippet": m.source_snippet,
+                    "similarity_score": m.similarity_score,
+                    "match_type": m.match_type,
+                    "position_start": m.position_start,
+                    "position_end": m.position_end,
+                    "confidence": m.confidence,
+                    "engine": m.engine,
+                }
+                for m in matches[:100]
+            ]
             if hasattr(scan, "ai_result"):
                 ai = scan.ai_result
                 data["ai_result"] = {
                     "overall_score": ai.overall_score,
                     "confidence": ai.confidence,
+                    "model_version": ai.model_version,
                 }
+            if scan.status == "degraded":
+                data["error"] = (
+                    "The similarity engine could not complete for this document. "
+                    "Scores below are partial and may under-report matches."
+                )
 
         return Response(data)

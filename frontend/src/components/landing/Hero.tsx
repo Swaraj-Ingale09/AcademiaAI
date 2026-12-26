@@ -1,15 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { gsap, motionOK } from "@/lib/gsap";
 import { cinematic, EXPO_OUT, entranceDelay } from "@/lib/cinematic";
-import HeroScene from "@/scenes/HeroScene";
 import Magnetic from "@/components/motion/Magnetic";
 
+/* The scene chunk (~870 kB) is fetched at module-eval time — i.e. as soon as
+   the Landing chunk executes, *before* React renders <Hero>. Downloading here
+   costs nothing on the main thread, so the hero text still paints first; only
+   the idle gate below defers mounting. Starting it from App.tsx instead made
+   the chunk execute before Landing's first render and pushed the headline back
+   ~750ms. */
+const heroSceneChunk = import("@/scenes/HeroScene");
+const HeroScene = lazy(() => heroSceneChunk);
+
 const BEATS = [
-  { text: "ORIGINALITY", dir: 1, start: 0.17 },
-  { text: "INTEGRITY", dir: -1, start: 0.43 },
-  { text: "PROOF", dir: 1, start: 0.69 },
+  { text: "ORIGINALITY", dir: 1, start: 0.17, tone: "is-accent" },
+  { text: "INTEGRITY", dir: -1, start: 0.43, tone: "is-gold" },
+  { text: "PROOF", dir: 1, start: 0.69, tone: "is-clay" },
 ];
 
 const SCENE_LABELS = [
@@ -34,6 +42,25 @@ export default function Hero() {
 
   const reduce = useReducedMotion();
   const [uptime, setUptime] = useState<string | null>(null);
+
+  /* Mount the three.js scene as soon as the main thread has a breath — the
+     chunk is already downloading (see module scope), so this only pays the
+     init + shader-compile cost. On a cold open that lands it well *behind*
+     the preloader veil, so the scene is already at full opacity the moment
+     the veil lifts instead of popping in afterwards. */
+  const [sceneOn, setSceneOn] = useState(false);
+  useEffect(() => {
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(() => setSceneOn(true), { timeout: 250 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(() => setSceneOn(true), 250);
+    return () => window.clearTimeout(t);
+  }, []);
   // 1 on first visit (preloader runs), 0 on revisit (enter immediately)
   const K = entranceDelay(1);
 
@@ -71,7 +98,9 @@ export default function Hero() {
           start: "top top",
           end: () => (window.innerWidth < 768 ? "+=170%" : "+=260%"),
           pin: true,
-          scrub: 0.7,
+          // 0.7s of smoothing read as "the animation is chasing my scroll".
+          // 0.4 keeps the filmic ease without the visible drag.
+          scrub: 0.4,
           anticipatePin: 1,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
@@ -121,15 +150,23 @@ export default function Hero() {
       className="ink-chapter relative isolate min-h-screen overflow-hidden"
       aria-label="Hero"
     >
-      {/* 3D scene behind everything */}
-      <HeroScene />
+      {/* 3D scene behind everything — idle-deferred so the headline paints first */}
+      {sceneOn && (
+        <Suspense fallback={null}>
+          <div className="scene-fade absolute inset-0">
+            <HeroScene />
+          </div>
+        </Suspense>
+      )}
 
       {/* Aurora atmosphere + morphing ink-clay pebbles */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="aurora absolute inset-0 opacity-80" />
-        <div className="blot absolute right-[11%] top-[20%] h-24 w-36 bg-gradient-to-br from-[#c97b5a] to-[#8f5638] shadow-[0_24px_60px_rgba(201,123,90,0.35)]" />
-        <div className="blot-slow absolute right-[27%] top-[60%] h-14 w-20 bg-gradient-to-br from-[#f2b33d] to-[#c98a12] shadow-[0_16px_40px_rgba(242,179,61,0.3)]" />
-        <div className="blot absolute left-[6%] bottom-[14%] h-10 w-16 bg-gradient-to-br from-[#3d7bff] to-[#214fe0] opacity-75 shadow-[0_16px_40px_rgba(61,123,255,0.3)]" />
+        {/* Ink pebbles — token hues at partial alpha so they sit in the
+            atmosphere instead of reading as flat stickers on the glass. */}
+        <div className="blot absolute right-[11%] top-[20%] h-24 w-36 bg-gradient-to-br from-[rgba(201,123,90,0.55)] to-[rgba(143,86,56,0.16)] shadow-[0_24px_60px_rgba(201,123,90,0.22)]" />
+        <div className="blot-slow absolute right-[27%] top-[60%] h-14 w-20 bg-gradient-to-br from-[rgba(242,179,61,0.6)] to-[rgba(201,123,90,0.22)] shadow-[0_16px_40px_rgba(242,179,61,0.2)]" />
+        <div className="blot absolute left-[6%] bottom-[14%] h-10 w-16 bg-gradient-to-br from-[rgba(61,123,255,0.5)] to-[rgba(61,123,255,0.12)] shadow-[0_16px_40px_rgba(61,123,255,0.2)]" />
 
         {/* Drifting manuscript glyphs */}
         {[
@@ -175,7 +212,11 @@ export default function Hero() {
       {/* ── Phase 1: content ── */}
       <div className="relative z-10 flex min-h-screen items-center px-6 pb-24 pt-28 lg:px-12">
         <div ref={contentRef} className="mx-auto w-full max-w-[1440px]">
-          <div className="max-w-[60ch]">
+          {/* 800px, not `60ch`: at the display-xl cap (6.5rem) "Prove
+              everything." measures ~740px, so the old 555px measure forced a
+              third line and left the single-line `.echo` ghost mis-registered
+              against it. Copy below keeps its own tighter measures. */}
+          <div className="max-w-[800px]">
             {/* Eyebrow */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
@@ -298,10 +339,10 @@ export default function Hero() {
             ref={(el) => { beatRefs.current[i] = el; }}
             className="absolute inset-x-0 text-center"
           >
-            <span className="giant-line is-ghost absolute left-0 w-full" style={{ translate: "16px 14px" }}>
+            <span className="giant-line is-ghost absolute left-0 w-full" style={{ translate: "20px 16px" }}>
               {b.text}
             </span>
-            <span className="giant-line relative block">{b.text}</span>
+            <span className={`giant-line ${b.tone} relative block`}>{b.text}</span>
           </div>
         ))}
       </div>

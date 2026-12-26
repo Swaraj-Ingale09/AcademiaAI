@@ -84,7 +84,7 @@ function Pipeline() {
             style={{
               background: inView ? "var(--c-accent)" : "var(--c-border)",
               transitionDelay: `${i * 200}ms`,
-              boxShadow: inView ? "0 0 8px rgba(61,123,255,0.55)" : "none",
+              boxShadow: inView ? "0 0 8px rgba(125,101,68,0.55)" : "none",
             }}
           />
           <div className="mt-1.5 text-center font-mono text-[9px] text-[var(--c-muted)]">{s}</div>
@@ -126,7 +126,7 @@ function FormatCheck() {
       {items.map((it, i) => (
         <div
           key={it}
-          className="flex items-center justify-between rounded-lg border border-[var(--c-border)] px-2.5 py-1.5 font-mono text-[10px] transition-all duration-500"
+          className="flex items-center justify-between rounded-lg border border-[var(--c-border)] px-2.5 py-1.5 font-mono text-[10px] transition duration-500"
           style={{
             opacity: inView ? 1 : 0.3,
             transform: inView ? "translateX(0)" : "translateX(-6px)",

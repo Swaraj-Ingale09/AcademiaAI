@@ -40,7 +40,7 @@ export default function FileUploadProgress({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.97 }}
       transition={{ duration: 0.4, ease: [0.19, 1, 0.22, 1] }}
-      className="relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] backdrop-blur-xl p-5"
+      className="relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-white/[0.06] p-5"
     >
       {/* Header */}
       <div className="relative flex items-center gap-4 mb-4">

@@ -13,6 +13,7 @@ from django.conf import settings
 from .serializers import RegisterSerializer, UserSerializer, CustomTokenObtainSerializer
 from .lockout import is_locked_out, record_failed_attempt, clear_failed_attempts, get_lockout_remaining
 from .verification import (
+    build_verification_url,
     send_verification_email,
     verify_token,
 )
@@ -56,6 +57,15 @@ def _set_auth_cookies(response, access_token, refresh_token=None):
     return response
 
 
+def _clean_str(value) -> str:
+    """Coerce request payload values to a stripped string.
+
+    Non-string payloads (list/dict/int/None) become '' so hostile input hits
+    the 400 validation branch instead of crashing ``.strip()``/the ORM → 500.
+    """
+    return value.strip() if isinstance(value, str) else ""
+
+
 class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
@@ -70,20 +80,25 @@ class RegisterView(generics.CreateAPIView):
         
         try:
             user = serializer.save()
-            send_verification_email(user)
+            token = send_verification_email(user)
 
             refresh = RefreshToken.for_user(user)
-            response = Response(
-                {
-                    "user": UserSerializer(user).data,
-                    "tokens": {
-                        "refresh": str(refresh),
-                        "access": str(refresh.access_token),
-                    },
-                    "message": "Account created. Please check your email for verification.",
+            payload = {
+                "user": UserSerializer(user).data,
+                "tokens": {
+                    "refresh": str(refresh),
+                    "access": str(refresh.access_token),
                 },
-                status=status.HTTP_201_CREATED,
-            )
+                "message": "Account created. Please check your email for verification.",
+            }
+            # Development convenience: the console email backend only prints the
+            # link to the server log, so hand the frontend the same URL directly.
+            # NEVER enabled in production — the token would be exposed to anyone
+            # able to read the register response.
+            if settings.DEBUG:
+                payload["verification_url"] = build_verification_url(token)
+
+            response = Response(payload, status=status.HTTP_201_CREATED)
             # Set httpOnly cookies for cookie-based auth (tokens also in body for backwards compat)
             _set_auth_cookies(response, str(refresh.access_token), str(refresh))
             return response
@@ -158,6 +173,10 @@ class CookieTokenRefreshView(TokenRefreshView):
     sets a new access token cookie. Falls back to request body for backwards compat.
     """
 
+    # Own throttle scope: without it refresh fell under the 30/min anon rate
+    # and a single stale session produced 429 storms.
+    throttle_scope = "token_refresh"
+
     def post(self, request, *args, **kwargs):
         # Inject cookie refresh token into request data if not already provided
         cookie_refresh = request.COOKIES.get(getattr(settings, 'AUTH_COOKIE_REFRESH', 'refresh_token'))
@@ -174,6 +193,22 @@ class CookieTokenRefreshView(TokenRefreshView):
             new_refresh = response.data.get('refresh')  # present when ROTATE_REFRESH_TOKENS=True
             if new_access:
                 _set_auth_cookies(response, new_access, new_refresh)
+        else:
+            # Dead/expired refresh cookie: clear BOTH auth cookies so the
+            # browser stops re-sending a credential that can only ever 401 —
+            # that stale cookie was the engine of the profile→refresh→reload
+            # request loop. (429 never reaches here — throttling rejects
+            # before the view runs, so a rate limit never wipes the session.)
+            response.delete_cookie(
+                settings.AUTH_COOKIE,
+                path='/',
+                samesite=getattr(settings, 'AUTH_COOKIE_SAMESITE', 'Lax'),
+            )
+            response.delete_cookie(
+                settings.AUTH_COOKIE_REFRESH,
+                path='/api/auth/token/refresh/',
+                samesite=getattr(settings, 'AUTH_COOKIE_SAMESITE', 'Lax'),
+            )
 
         return response
 
@@ -283,16 +318,134 @@ class UserStatsView(APIView):
         )
 
 
+class ActivityView(APIView):
+    """Merged, lean activity feed for the personal dashboard.
+
+    The per-feature history endpoints ship full text bodies (original and
+    rewritten text, every grammar issue) — correct for their own pages, but
+    a dashboard feed would transfer megabytes to render five rows. This
+    returns summary + expandable detail only, latest N per feature, merged
+    and sorted by recency.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    PER_FEATURE = 8
+    LIMIT = 24
+
+    def get(self, request):
+        from django.db.models import Count
+
+        user = request.user
+        items = []
+
+        scans = (
+            PlagiarismScan.objects.filter(user=user)
+            .annotate(_mc=Count("matches"))
+            .order_by("-scanned_at")[: self.PER_FEATURE]
+        )
+        for s in scans:
+            items.append(
+                {
+                    "kind": "scan",
+                    "id": s.id,
+                    "title": s.document_name or "Untitled scan",
+                    "created_at": s.scanned_at,
+                    "score": round(s.overall_score, 1),
+                    "status": s.status,
+                    "detail": {
+                        "ai_generated_score": round(s.ai_generated_score, 1),
+                        "word_count": s.word_count,
+                        "sentence_count": s.sentence_count,
+                        "sources_searched": s.sources_searched,
+                        "scan_duration_ms": s.scan_duration_ms,
+                        "matches_count": s._mc,
+                    },
+                }
+            )
+
+        rewrites = RewriteHistory.objects.filter(user=user).order_by("-created_at")[
+            : self.PER_FEATURE
+        ]
+        for r in rewrites:
+            mode = r.mode or "standard"
+            items.append(
+                {
+                    "kind": "humanize" if mode == "humanize" else "paraphrase",
+                    "id": r.id,
+                    "title": f"{mode.capitalize()} rewrite",
+                    "created_at": r.created_at,
+                    "score": round(r.change_percentage, 0),
+                    "status": "completed",
+                    "detail": {
+                        "mode": mode,
+                        "original_word_count": r.original_word_count,
+                        "rewritten_word_count": r.rewritten_word_count,
+                        "duration_ms": r.duration_ms,
+                    },
+                }
+            )
+
+        checks = GrammarCheck.objects.filter(user=user).order_by("-created_at")[
+            : self.PER_FEATURE
+        ]
+        for g in checks:
+            items.append(
+                {
+                    "kind": "grammar",
+                    "id": g.id,
+                    "title": f"Grammar check · {g.mode or 'standard'}",
+                    "created_at": g.created_at,
+                    "score": round(g.score, 1),
+                    "status": "completed",
+                    "detail": {
+                        "issue_count": g.issue_count,
+                        "mode": g.mode,
+                        "duration_ms": g.duration_ms,
+                    },
+                }
+            )
+
+        docs = Document.objects.filter(user=user).order_by("-created_at")[
+            : self.PER_FEATURE
+        ]
+        for d in docs:
+            items.append(
+                {
+                    "kind": "document",
+                    "id": d.id,
+                    "title": d.title or "Untitled document",
+                    "created_at": d.created_at,
+                    "score": None,
+                    "status": d.status,
+                    "detail": {
+                        "doc_type": d.doc_type,
+                        "format_standard": d.format_standard,
+                        "word_count": d.word_count,
+                    },
+                }
+            )
+
+        items.sort(key=lambda i: i["created_at"] or timezone.now(), reverse=True)
+        # created_at is a datetime — serialisable by DRF's JSON renderer as ISO
+        for i in items:
+            i["created_at"] = i["created_at"].isoformat() if i["created_at"] else None
+
+        return Response({"results": items[: self.LIMIT]})
+
+
 class SendVerificationView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
         email = request.data.get("email", "")
-        if not email:
+        # Hostile payloads (lists/dicts/ints) must 400, never reach the ORM
+        # where they raise ValueError → 500.
+        if not isinstance(email, str) or not email.strip():
             return Response(
                 {"error": "Email is required"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        email = email.strip()
 
         try:
             user = User.objects.get(email=email)
@@ -308,11 +461,13 @@ class SendVerificationView(APIView):
                 status=status.HTTP_200_OK,
             )
 
-        send_verification_email(user)
-        return Response(
-            {"message": "Verification link sent to your email"},
-            status=status.HTTP_200_OK,
-        )
+        token = send_verification_email(user)
+        payload = {"message": "Verification link sent to your email"}
+        # Same DEBUG-only convenience as RegisterView: the console email
+        # backend means dev users otherwise never see the link at all.
+        if settings.DEBUG:
+            payload["verification_url"] = build_verification_url(token)
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class VerifyEmailView(APIView):
@@ -320,7 +475,9 @@ class VerifyEmailView(APIView):
 
     def post(self, request):
         token = request.data.get("token", "")
-        if not token:
+        # Only strings can be tokens — ints/lists would crash itsdangerous
+        # inside verify_token() with an uncaught TypeError → 500.
+        if not isinstance(token, str) or not token:
             return Response(
                 {"error": "Token is required"},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -359,7 +516,7 @@ class SendPasswordResetView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        email = request.data.get("email", "").strip()
+        email = _clean_str(request.data.get("email", ""))
         if not email:
             return Response(
                 {"error": "Email is required"},
@@ -419,8 +576,8 @@ class VerifyPasswordResetCodeView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        email = request.data.get("email", "").strip()
-        token = request.data.get("token", "").strip()
+        email = _clean_str(request.data.get("email", ""))
+        token = _clean_str(request.data.get("token", ""))
 
         if not email or not token:
             return Response(
@@ -473,8 +630,8 @@ class CompletePasswordResetView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
-        email = request.data.get("email", "").strip()
-        token = request.data.get("token", "").strip()
+        email = _clean_str(request.data.get("email", ""))
+        token = _clean_str(request.data.get("token", ""))
         new_password = request.data.get("new_password", "")
 
         if not all([email, token, new_password]):

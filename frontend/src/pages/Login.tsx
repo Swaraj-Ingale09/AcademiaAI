@@ -72,8 +72,16 @@ export default function Login() {
     setLoading(true);
     try {
       await login(email, password);
-      toast.success("Welcome back!");
-      navigate("/dashboard");
+      // Unverified accounts get every AI feature 403'd — send them straight
+      // to the recovery page instead of a dashboard full of dead buttons.
+      const profile = useAuthStore.getState().user;
+      if (profile?.email_verified === false) {
+        toast("Please verify your email to unlock all features", { icon: "📧" });
+        navigate("/verify-email-required");
+      } else {
+        toast.success("Welcome back!");
+        navigate("/dashboard");
+      }
     } catch (err: any) {
       const data = err.response?.data;
       const msg =
@@ -85,7 +93,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#f5f0e6] dark:bg-[#0b0e18]">
+    <div className="min-h-screen flex bg-[#f3efe8] dark:bg-[#0b0e18]">
       {/* ══════════════════════════════════
           LEFT PANEL
           ══════════════════════════════════ */}
@@ -145,7 +153,7 @@ export default function Login() {
               <motion.div
                 key={feat.label}
                 {...slideIn(0.2 + i * 0.07)}
-                className="group glare flex items-center gap-3.5 p-3.5 rounded-xl bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] hover:border-brand-400/30 transition-all duration-200"
+                className="group glare flex items-center gap-3.5 p-3.5 rounded-xl bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] hover:border-brand-400/30 transition duration-200"
               >
                 {/* Dot indicator */}
                 <div className="relative flex-shrink-0">
@@ -269,7 +277,7 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
                   aria-label={showPass ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
                 >
                   {showPass ? (
                     <EyeOff className="h-4 w-4" />

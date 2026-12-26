@@ -8,29 +8,29 @@
 
 @layer base {
   :root {
-    /* Brand tokens (electric azure) */
-    --brand:         61 123 255;
-    --brand-rgb:     61, 123, 255;
-    --accent:        242 179 61;
-    --accent-rgb:    242, 179, 61;
+    /* Brand tokens (champagne — verified marks & accents) */
+    --brand:         125 101 68;
+    --brand-rgb:     125, 101, 68;
+    --accent:        125 101 68;
+    --accent-rgb:    125, 101, 68;
 
     /* Semantic color tokens */
     --success:       52 199 122;
     --warning:       242 179 61;
-    --danger:        230 82 82;
-    --info:          61 123 255;
+    --danger:        142 74 74;   /* rosewood — errors & problems */
+    --info:          79 86 96;    /* pewter — information & links */
 
-    /* Surface tokens (parchment light mode) */
-    --bg-base:       245 240 230;
-    --bg-elevated:   239 233 220;
-    --bg-sunken:     236 230 218;
-    --border:        221 213 196;
-    --border-subtle: 234 228 215;
+    /* Surface tokens (ivory light mode) */
+    --bg-base:       243 239 232; /* ivory */
+    --bg-elevated:   255 255 255; /* surface — sheets & panels */
+    --bg-sunken:     238 233 223;
+    --border:        217 212 202; /* hairline */
+    --border-subtle: 234 230 221;
 
-    /* Typography tokens (espresso ink) */
-    --text-primary:  28 23 18;
-    --text-secondary: 106 99 88;
-    --text-tertiary: 138 129 114;
+    /* Typography tokens */
+    --text-primary:  22 22 22;    /* text */
+    --text-secondary: 106 102 95; /* muted */
+    --text-tertiary: 129 125 116;
     --text-disabled: 179 169 146;
 
     /* Sidebar */
@@ -118,8 +118,7 @@
       bg-white dark:bg-surface-800/60
       border border-surface-200/80 dark:border-surface-700/50
       rounded-2xl
-      shadow-card dark:shadow-card-dark
-      backdrop-blur-sm;
+      shadow-card dark:shadow-card-dark;
   }
 
   .glass-card-elevated {
@@ -127,23 +126,21 @@
       bg-white dark:bg-surface-800/80
       border border-surface-200/80 dark:border-surface-700/60
       rounded-2xl
-      shadow-card-md dark:shadow-card-dark-md
-      backdrop-blur-md;
+      shadow-card-md dark:shadow-card-dark-md;
   }
 
   .glass-card-hover {
-    @apply glass-card transition-all duration-200 ease-out cursor-pointer;
+    @apply glass-card transition duration-200 ease-out cursor-pointer;
   }
   .glass-card-hover:hover {
     @apply shadow-card-hover dark:shadow-card-dark-md -translate-y-px border-surface-300/80 dark:border-surface-600/60;
   }
 
-  /* Frosted glass for overlays */
+  /* Frosted glass for overlays — near-opaque, no backdrop-filter */
   .glass-panel {
     @apply
-      bg-white/80 dark:bg-surface-900/80
+      bg-white/95 dark:bg-surface-900/95
       border border-white/60 dark:border-white/[0.07]
-      backdrop-blur-xl
       shadow-xl;
   }
 
@@ -154,7 +151,7 @@
   .surface-base      { @apply bg-surface-50 dark:bg-[#0b0e18]; }
   .surface-elevated  { @apply bg-white dark:bg-surface-800; }
   .surface-sunken    { @apply bg-surface-100 dark:bg-[#080a12]; }
-  .surface-overlay   { @apply bg-white dark:bg-surface-800/90 backdrop-blur-xl; }
+  .surface-overlay   { @apply bg-white dark:bg-surface-800/95; }
 
   /* ═══════════════════════
      GRADIENT UTILITIES
@@ -203,12 +200,12 @@
       bg-clip-text text-transparent;
   }
 
-  /* Hero gradient background — aurora mesh (azure + scholar gold) */
+  /* Hero gradient background — soft champagne + pewter wash */
   .hero-gradient {
     background:
-      radial-gradient(ellipse 80% 60% at 50% -10%, rgba(61,123,255,0.12) 0%, transparent 60%),
-      radial-gradient(ellipse 50% 40% at 85% 50%, rgba(242,179,61,0.07) 0%, transparent 50%),
-      radial-gradient(ellipse 40% 30% at 10% 80%, rgba(61,123,255,0.06) 0%, transparent 50%);
+      radial-gradient(ellipse 80% 60% at 50% -10%, rgba(125,101,68,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 85% 50%, rgba(79,86,96,0.07) 0%, transparent 50%),
+      radial-gradient(ellipse 40% 30% at 10% 80%, rgba(125,101,68,0.06) 0%, transparent 50%);
   }
 
   .dark .hero-gradient {
@@ -227,7 +224,7 @@
       inline-flex items-center justify-center gap-2
       px-4 py-2.5 rounded-xl
       font-medium text-sm leading-none
-      transition-all duration-150
+      transition duration-150
       focus-visible:ring-2 focus-visible:ring-offset-2
       disabled:opacity-40 disabled:pointer-events-none
       active:scale-[0.97]
@@ -309,11 +306,11 @@
       text-surface-900 dark:text-surface-100
       placeholder:text-surface-400 dark:placeholder:text-surface-500
       text-sm
-      transition-all duration-150
+      transition duration-150
       focus:outline-none
       focus:ring-2 focus:ring-brand-500/20 dark:focus:ring-brand-400/20
       focus:border-brand-500 dark:focus:border-brand-500
-      focus:shadow-[0_0_0_3px_rgba(61,123,255,0.10)];
+      focus:shadow-[0_0_0_3px_rgba(125,101,68,0.12)];
   }
 
   .textarea-field {
@@ -325,7 +322,7 @@
       w-full px-3.5 py-2.5 rounded-xl
       bg-white/[0.06] border border-white/10
       text-white placeholder:text-slate-500
-      text-sm transition-all duration-150
+      text-sm transition duration-150
       focus:outline-none focus:ring-2 focus:ring-brand-500/30
       focus:border-brand-500/60;
   }
@@ -452,7 +449,7 @@
     @apply
       flex-1 px-4 py-2 rounded-lg text-sm font-medium text-center
       text-surface-500 dark:text-surface-400
-      transition-all duration-150
+      transition duration-150
       hover:text-surface-700 dark:hover:text-surface-200;
   }
 
@@ -467,7 +464,7 @@
     @apply
       px-4 py-2 rounded-lg text-sm font-medium
       text-surface-500 dark:text-surface-400
-      transition-all duration-150
+      transition duration-150
       hover:bg-surface-100 dark:hover:bg-surface-800/60;
   }
 
@@ -548,7 +545,7 @@
 
   .result-item-hover {
     @apply result-item
-      transition-all duration-150
+      transition duration-150
       hover:border-surface-300 dark:hover:border-surface-600/60
       hover:bg-surface-100/60 dark:hover:bg-surface-800/60;
   }
@@ -563,7 +560,7 @@
       px-2.5 py-2 rounded-xl
       text-[13px] font-medium
       text-surface-500 dark:text-surface-400
-      transition-all duration-150
+      transition duration-150
       hover:bg-surface-100 dark:hover:bg-surface-800/60
       hover:text-surface-900 dark:hover:text-surface-100;
   }
@@ -576,7 +573,7 @@
       hover:text-brand-700 dark:hover:text-brand-200;
   }
 
-  /* Scholar-gold gradient bar on the active nav item */
+  /* Scholar-champagne gradient bar on the active nav item */
   .nav-item-active::before {
     content: "";
     position: absolute;
@@ -585,8 +582,8 @@
     bottom: 20%;
     width: 3px;
     border-radius: 999px;
-    background: linear-gradient(180deg, var(--brand), #f2b33d);
-    box-shadow: 0 0 10px rgba(242, 179, 61, 0.45);
+    background: linear-gradient(180deg, var(--brand), #cbbb9f);
+    box-shadow: 0 0 10px rgba(125, 101, 68, 0.45);
   }
 
   .nav-section-label {
@@ -616,7 +613,7 @@
       text-sm font-medium
       border border-surface-200 dark:border-surface-700/60
       text-surface-600 dark:text-surface-400
-      transition-all duration-150
+      transition duration-150
       hover:border-surface-300 dark:hover:border-surface-600/60
       hover:bg-surface-50 dark:hover:bg-surface-800/40;
   }
@@ -663,7 +660,7 @@
 
   .gradient-border {
     @apply relative rounded-2xl p-px;
-    background: linear-gradient(135deg, rgba(61,123,255,0.35), rgba(242,179,61,0.22), rgba(61,123,255,0.16));
+    background: linear-gradient(135deg, rgba(125,101,68,0.35), rgba(79,86,96,0.22), rgba(125,101,68,0.16));
   }
 
   .gradient-border > * {
@@ -682,10 +679,9 @@
   .auth-card {
     @apply
       w-full
-      bg-white/[0.03] dark:bg-white/[0.03]
+      bg-white/[0.06] dark:bg-white/[0.06]
       border border-white/[0.08]
       rounded-2xl
-      backdrop-blur-xl
       p-8 shadow-2xl;
   }
 

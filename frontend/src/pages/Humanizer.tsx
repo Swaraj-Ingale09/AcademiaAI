@@ -60,7 +60,7 @@ export default function Humanizer() {
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
           <div className="tool-icon-wrap bg-gradient-to-br from-accent-400 to-accent-600
-            shadow-[0_4px_14px_rgba(242,179,61,0.35)]">
+            shadow-[0_4px_14px_rgba(125,101,68,0.35)]">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
           <div>

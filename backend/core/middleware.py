@@ -26,7 +26,11 @@ class RequestTrackingMiddleware:
         response["X-Response-Time"] = f"{duration_ms}ms"
 
         if request.path.startswith("/api/"):
-            logger.info(
+            # DEBUG on purpose: the access line goes to the rotating file only.
+            # Logging every request at INFO made any client retry loop (or a
+            # simple health poll) flood the terminal — Django's own
+            # django.server logger already surfaces 4xx/5xx at WARNING.
+            logger.debug(
                 f"[{request_id}] {request.method} {request.path} "
                 f"-> {response.status_code} ({duration_ms}ms)"
             )

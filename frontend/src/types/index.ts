@@ -12,11 +12,21 @@ export interface User {
   scans_this_month: number;
   scans_limit: number;
   can_scan: boolean;
+  email_verified?: boolean;
 }
 
 export interface Tokens {
   access: string;
   refresh: string;
+}
+
+export interface RegisterResponse {
+  user: User;
+  tokens: Tokens;
+  message?: string;
+  /** Present only when the backend runs in DEBUG — lets dev users verify
+   *  without a real mail server (console backend never delivers mail). */
+  verification_url?: string;
 }
 
 export interface PlagiarismScan {

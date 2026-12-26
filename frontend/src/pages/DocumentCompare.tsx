@@ -8,6 +8,7 @@ import {
   ArrowLeftRight,
   FileText,
 } from "lucide-react";
+import { formatNumber, formatPercentage } from "@/utils";
 
 type CompareResult = {
   overall_similarity: number;
@@ -69,7 +70,7 @@ export default function DocumentCompare() {
       >
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
-          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(61,123,255,0.35)]">
+          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(125,101,68,0.35)]">
             <GitCompare className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -149,7 +150,7 @@ export default function DocumentCompare() {
             className="glass-card glare p-8 text-center"
           >
             <p className={`text-7xl font-display font-black tracking-tight leading-none ${simColor(result.overall_similarity)}`}>
-              {result.overall_similarity.toFixed(1)}%
+              {formatPercentage(result.overall_similarity)}
             </p>
             <p className="mt-3 text-lg font-display font-bold tracking-tight text-surface-900 dark:text-white">
               Overall Similarity
@@ -177,7 +178,7 @@ export default function DocumentCompare() {
                 <div>
                   <p className="scene-label mb-1">{item.label}</p>
                   <p className={`text-3xl font-display font-black leading-none ${simColor(item.value)}`}>
-                    {item.value.toFixed(1)}%
+                    {formatPercentage(item.value)}
                   </p>
                   <p className="text-[11px] text-surface-400 dark:text-surface-500 mt-1">{item.sub}</p>
                 </div>
@@ -220,7 +221,7 @@ export default function DocumentCompare() {
                 <div key={s.label} className="result-item">
                   <span className="text-sm text-surface-500 dark:text-surface-400">{s.label}</span>
                   <span className="text-sm font-bold text-surface-900 dark:text-white tabular-nums font-mono">
-                    {s.value.toLocaleString()}
+                    {formatNumber(s.value)}
                   </span>
                 </div>
               ))}

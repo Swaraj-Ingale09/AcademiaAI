@@ -32,9 +32,9 @@
 
 | Module | Capability |
 |--------|------------|
-| **Plagiarism Check** | Fingerprint-based + web search (Google/Bing) + semantic similarity; side-by-side diff view; downloadable PDF reports |
+| **Plagiarism Check** | Fingerprint-based + multi-engine scholarly search (CrossRef, OpenAlex, Semantic Scholar, CORE.ac.uk) + semantic similarity; side-by-side diff view; downloadable PDF reports |
 | **AI Detection** | sklearn classifier (perplexity/burstiness/features) + Groq LLM fallback; confidence scoring; sentence-level heatmap |
-| **Grammar Check** | Rule-based + LLM correction; diff preview; one-click accept/reject; rewrite history |
+| **Grammar Check** | LanguageTool rule engine + LLM hybrid correction; diff preview; one-click accept/reject; rewrite history |
 | **Paraphraser / Humanizer** | Multi-mode (academic, creative, concise, fluent); tone control; before/after comparison |
 | **Format Verifier** | APA/MLA/Chicago/IEEE structure validation; citation style checks; heading hierarchy; reference list audit |
 | **Citation Generator** | Crossref + Semantic Scholar + OpenAlex lookup; DOI/ISBN/arXiv/URL input; BibTeX/RIS/APA/MLA export |
@@ -83,8 +83,8 @@
 | **Backend** | Django 5.0, DRF 3.15, SimpleJWT, django-cors-headers, django-environ, django-redis, django-filter, django-ratelimit |
 | **Async/Tasks** | Celery 5.3, Redis 7, django-celery-beat, django-celery-results, celery-redbeat |
 | **Database** | PostgreSQL 16 (psycopg2-binary), django-db-geventpool (connection pooling) |
-| **AI/ML** | Groq (Llama-3), scikit-learn, numpy, joblib, pdfplumber, python-docx, PyPDF2 |
-| **Search/Metadata** | Crossref, Semantic Scholar, OpenAlex, Google Custom Search, Bing Search |
+| **AI/ML** | Groq (gpt-oss-120b primary, Qwen3 fallback), LanguageTool, scikit-learn, numpy, joblib, pdfplumber, python-docx, PyPDF2, citeproc-py |
+| **Search/Metadata** | Crossref, Semantic Scholar, OpenAlex, CORE.ac.uk |
 | **Monitoring** | Sentry, Prometheus/client, django-prometheus, python-json-logger, Flower |
 | **API Docs** | drf-spectacular (OpenAPI 3) |
 | **Frontend** | React 18, TypeScript 5.6, Vite 6, TanStack Query 5, Zustand, React Router 6 |
@@ -254,17 +254,16 @@ Interactive OpenAPI 3 docs at **`/api/docs/`** (Swagger UI) and **`/api/redoc/`*
 
 | Area | Endpoints |
 |------|-----------|
-| **Auth** | `POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/refresh/`, `POST /api/auth/logout/`, `POST /api/auth/verify-email/`, `POST /api/auth/forgot-password/`, `POST /api/auth/reset-password/` |
-| **Plagiarism** | `POST /api/plagiarism/scan/`, `GET /api/plagiarism/scans/`, `GET /api/plagiarism/scans/{id}/`, `GET /api/plagiarism/scans/{id}/report/` |
-| **AI Detection** | `POST /api/ai-detector/scan/`, `GET /api/ai-detector/history/` |
-| **Grammar** | `POST /api/grammar/check/`, `POST /api/grammar/correct/` |
-| **Paraphraser** | `POST /api/paraphraser/rewrite/` |
-| **Humanizer** | `POST /api/humanizer/humanize/` |
-| **Format Check** | `POST /api/format/verify/` |
-| **Citations** | `POST /api/citations/generate/`, `POST /api/citations/lookup/` |
-| **Research** | `GET /api/research/search/` |
-| **Documents** | `POST /api/documents/upload/`, `GET /api/documents/`, `POST /api/documents/compare/` |
-| **Writing Analysis** | `POST /api/writing/analyze/` |
+| **Auth** | `POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/token/refresh/`, `POST /api/auth/logout/`, `POST /api/auth/verify-email/`, `POST /api/auth/send-reset/`, `POST /api/auth/verify-reset-code/`, `POST /api/auth/complete-reset/` |
+| **Plagiarism** | `POST /api/plagiarism/check/`, `GET /api/plagiarism/history/`, `GET /api/plagiarism/{id}/`, `GET /api/plagiarism/report/{id}/`, `GET /api/plagiarism/report/{id}/download/` |
+| **AI Detection** | `POST /api/plagiarism/ai-detect/` |
+| **Grammar** | `POST /api/plagiarism/grammar/`, `GET /api/plagiarism/grammar-checks/` |
+| **Paraphraser** | `POST /api/plagiarism/paraphrase/`, `GET /api/plagiarism/rewrite-history/` |
+| **Humanizer** | `POST /api/plagiarism/humanize/` |
+| **Format Check** | `POST /api/documents/check-format/` |
+| **Citations** | `POST /api/documents/citations/create/`, `GET /api/documents/citations/`, `GET /api/documents/citations/search/` (powers Research search), `POST /api/documents/citations/verify/` |
+| **Documents** | `POST /api/documents/`, `GET /api/documents/`, `POST /api/documents/generate/` |
+| **Writing Analysis** | `POST /api/writing/analyze/`, `POST /api/writing/compare/` |
 | **Health** | `GET /api/health/` |
 
 Authentication: `Authorization: Bearer <access_token>` (HttpOnly cookie also supported).
@@ -380,9 +379,12 @@ AcademiaAI/
 | `JWT_SIGNING_KEY` | **Yes** | JWT signing secret (50+ chars) |
 | `CORS_ALLOWED_ORIGINS` | **Yes** | Comma-separated origins (e.g., `https://app.example.com`) |
 | `GROQ_API_KEY` | **Yes** | Groq API key for LLM features |
-| `GOOGLE_SEARCH_API_KEY` | No | Google Custom Search API key |
-| `GOOGLE_SEARCH_CX` | No | Google Custom Search Engine ID |
-| `BING_SEARCH_API_KEY` | No | Bing Search API key |
+| `GROQ_MODEL` / `GROQ_MODEL_FALLBACK` | No | LLM model overrides (default: `openai/gpt-oss-120b` → `qwen/qwen3.8-27b`) |
+| `GROQ_DAILY_REQUEST_LIMIT` | No | Org-level daily LLM guard in Redis (default: `100`, `0` disables) |
+| `GRAMMAR_ENGINE` | No | `hybrid` (default: LanguageTool + LLM fallback) \| `languagetool` \| `llm` |
+| `CITATION_ENGINE` | No | `auto` (default: offline CSL styles) \| `internal` \| `citeproc` \| `llm` |
+| `SEMANTIC_SCHOLAR_API_KEY` | No | Free key from semanticscholar.org (higher rate limits) |
+| `CORE_API_KEY` | No | Free key from core.ac.uk (adds the CORE.ac.uk search engine) |
 | `SENTRY_DSN` | No | Sentry DSN for error tracking |
 
 ### Frontend (`frontend/.env`)

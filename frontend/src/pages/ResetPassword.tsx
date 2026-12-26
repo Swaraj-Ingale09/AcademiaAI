@@ -10,7 +10,7 @@ export default function ResetPassword() {
   }, [navigate]);
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b0e18] via-[#121629] to-[#0b0e18] px-4">
+    <div className="ink-chapter relative min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b0e18] via-[#121629] to-[#0b0e18] px-4">
       {/* Living-Manuscript atmosphere — aurora mesh + ink blots + drifting glyphs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
         <div className="aurora absolute inset-0 opacity-70" />
@@ -41,7 +41,7 @@ export default function ResetPassword() {
 
           {/* Logo */}
           <div className="lens-in flex items-center justify-center gap-3 mb-8" style={{ animationDelay: "0.1s" }}>
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-[0_0_32px_rgba(61,123,255,0.35)]">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-[0_0_32px_rgba(125,101,68,0.35)]">
               <span className="text-xl font-extrabold text-white">A</span>
             </div>
             <span className="text-xl font-bold text-white tracking-tight">

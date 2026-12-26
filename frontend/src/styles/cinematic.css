@@ -27,16 +27,16 @@
 }
 
 html.light {
-  /* Scene palette — warm parchment */
-  --c-bg:        #f5f0e6;
-  --c-surface:   #efe9dc;
-  --c-surface-hi:#f7f3ea;
-  --c-ink:       #1c1712;  /* espresso text */
-  --c-muted:     #6e675c;
-  --c-border:    #ddd5c4;
-  --c-accent:    #2a63f5;
-  --c-gold:      #9a6a0c;
-  --c-hot:       #c23b3b;
+  /* Scene palette — ivory (light theme) */
+  --c-bg:        #f3efe8;  /* ivory — page background */
+  --c-surface:   #ffffff;  /* surface — sheets & panels */
+  --c-surface-hi:#ffffff;
+  --c-ink:       #161616;  /* text — primary */
+  --c-muted:     #6a665f;  /* muted — secondary text */
+  --c-border:    #d9d4ca;  /* hairline — borders */
+  --c-accent:    #7d6544;  /* champagne — accents */
+  --c-gold:      #7d6544;  /* champagne — verified marks */
+  --c-hot:       #8e4a4a;  /* rosewood — errors */
   --c-clay:      #b06a49;
 
   color-scheme: light;
@@ -72,29 +72,30 @@ html.light {
 /* ───────────────────────────────────────────────
    GLASS — 3 depths, diagonal sheen border (135°)
    ─────────────────────────────────────────────── */
-.glass-veil,
-.glass-surface,
-.glass-float {
+/* `:where()` contributes ZERO specificity, so a Tailwind positioning utility
+   on the same element still wins. Without it this rule (loaded after
+   index.css, same specificity, later in source order) beat `.absolute` and
+   turned the hero HUD — `glass-surface absolute right-6 top-24` — into a
+   `position: relative; left: -24px` full-width bar that clipped its own text
+   and collided with the nav. Still anchors the ::before sheen below. */
+:where(.glass-veil, .glass-surface, .glass-float) {
   position: relative;
 }
 
+/* Frosted look WITHOUT backdrop-filter: re-blurring an animated backdrop
+   (aurora, WebGL, scroll) is the #1 source of scroll jank. Near-opaque
+   color-mix reads identically on solid sections and costs nothing. */
 .glass-veil {
-  background: color-mix(in oklab, var(--c-surface) 78%, transparent);
-  backdrop-filter: blur(12px) saturate(1.1);
-  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  background: color-mix(in oklab, var(--c-surface) 94%, transparent);
 }
 
 .glass-surface {
-  background: color-mix(in oklab, var(--c-surface) 82%, transparent);
-  backdrop-filter: blur(8px) saturate(1.05);
-  -webkit-backdrop-filter: blur(8px) saturate(1.05);
+  background: color-mix(in oklab, var(--c-surface) 95%, transparent);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
 }
 
 .glass-float {
-  background: color-mix(in oklab, var(--c-surface-hi) 88%, transparent);
-  backdrop-filter: blur(16px) saturate(1.1);
-  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  background: color-mix(in oklab, var(--c-surface-hi) 96%, transparent);
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.05), 0 24px 64px rgb(0 0 0 / 0.12);
 }
 
@@ -184,18 +185,20 @@ html.light {
 /* ───────────────────────────────────────────────
    KINETIC TYPE — ghost echo + giant chapter words
    ─────────────────────────────────────────────── */
+/* Offset so the outline copy reads as a deliberate depth echo rather than a
+   mis-registered duplicate of the headline's last line. */
 .echo {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: -34px;
+  right: auto;
+  bottom: -20px;
   z-index: -1;
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 0.95;
   color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--c-ink) 20%, transparent);
-  opacity: 0.8;
+  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--c-ink) 26%, transparent);
+  opacity: 0.6;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -212,27 +215,49 @@ html.light {
   white-space: nowrap;
 }
 .giant-line.is-solid { color: var(--c-ink); -webkit-text-stroke: 0; }
-.giant-line.is-gold  { -webkit-text-stroke: 1.5px var(--c-gold); }
+/* Each Act-2 beat takes one of the palette's three chapter accents, so the
+   sweep reads as a deliberate cool→warm sequence (azure → gold → clay)
+   rather than three identical grey outlines. */
+.giant-line.is-accent { -webkit-text-stroke-color: color-mix(in oklab, var(--c-accent) 55%, transparent); }
+.giant-line.is-gold   { -webkit-text-stroke-color: color-mix(in oklab, var(--c-gold) 55%, transparent); }
+.giant-line.is-clay   { -webkit-text-stroke-color: color-mix(in oklab, var(--c-clay) 55%, transparent); }
+/* The echo copy stays neutral and quieter, so the tone reads as the word's
+   own colour with a soft offset shadow behind it. */
+.giant-line.is-ghost { opacity: 0.55; }
 
 /* ───────────────────────────────────────────────
    INK BLOTS — morphing organic shapes (paper curls)
+   Transform-based (rotate + breathe), NOT border-radius:
+   border-radius animation repaints the blot + its large
+   box-shadow every frame; transforms are composited on
+   the GPU and cost ~nothing.
    ─────────────────────────────────────────────── */
 @keyframes blob-morph {
-  0%, 100% { border-radius: 58% 42% 55% 45% / 52% 48% 52% 48%; }
-  33%      { border-radius: 45% 55% 48% 52% / 55% 45% 58% 42%; }
-  66%      { border-radius: 52% 48% 60% 40% / 45% 55% 45% 55%; }
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  33%      { transform: rotate(6deg) scale(1.06); }
+  66%      { transform: rotate(-5deg) scale(0.95); }
 }
-.blot {
+/* Base radius so the shape is organic even before the first animation
+   frame, and — critically — when `prefers-reduced-motion` sets
+   `animation: none`, which previously left a hard-edged rectangle.
+   `.blot-slow` is a standalone class in the JSX (never paired with
+   `.blot`), so it needs the full declaration, not just a duration. */
+.blot,
+.blot-slow {
+  border-radius: 58% 42% 55% 45% / 52% 48% 52% 48%;
   animation: blob-morph 16s ease-in-out infinite;
 }
 .blot-slow { animation-duration: 26s; }
 
 /* ───────────────────────────────────────────────
-   AURORA MESH — slow-drifting azure/gold atmosphere
+   AURORA MESH — slow-drifting atmosphere
+   Transform drift instead of background-position:
+   animating background-position repaints the whole
+   (often full-screen) gradient mesh every frame.
    ─────────────────────────────────────────────── */
 @keyframes aurora-shift {
-  0%, 100% { background-position: 0% 50%, 100% 50%, 50% 100%; }
-  50%      { background-position: 100% 50%, 0% 50%, 50% 0%; }
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(-2%, -1.5%, 0) scale(1.05); }
 }
 .aurora {
   background:
@@ -241,6 +266,15 @@ html.light {
     radial-gradient(ellipse 45% 40% at 50% 95%, color-mix(in oklab, var(--c-clay) 9%, transparent), transparent 65%);
   background-size: 200% 200%, 200% 200%, 200% 200%;
   animation: aurora-shift 26s ease-in-out infinite;
+}
+
+/* Deferred WebGL scene — fades in once its chunk has loaded. Short by
+   design: the scene now mounts behind the preloader veil, so this only has
+   to soften the last step, not bridge a visible gap. */
+.scene-fade { animation: scene-fade 0.45s var(--ease-cine) both; }
+@keyframes scene-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 /* ───────────────────────────────────────────────
@@ -254,13 +288,25 @@ html.light {
 .drift { animation: drift 9s ease-in-out infinite; }
 .drift-slow { animation: drift 16s ease-in-out infinite; }
 
+/* The halo is a scaled pseudo-element, not an animated box-shadow: a
+   box-shadow keyframe repaints every one of the five status dots on every
+   frame, where transform/opacity stay compositor-side. scale(3) reproduces
+   the old `0 0 0 8px` spread on an 8px dot. */
 @keyframes status-pulse {
-  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--c-gold) 55%, transparent); }
-  70%  { box-shadow: 0 0 0 8px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
+  0%   { transform: scale(1); opacity: 0.55; }
+  70%  { transform: scale(3); opacity: 0; }
+  100% { transform: scale(3); opacity: 0; }
 }
 .status-pulse {
+  position: relative;
   width: 8px; height: 8px; border-radius: 999px;
+  background: var(--c-gold);
+}
+.status-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
   background: var(--c-gold);
   animation: status-pulse 2.2s ease-out infinite;
 }
@@ -347,9 +393,12 @@ html.light {
   box-shadow: 0 10px 30px color-mix(in oklab, var(--c-accent) 32%, transparent);
   transition: transform 0.4s var(--ease-cine), box-shadow 0.4s var(--ease-cine);
 }
-.pill:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 40px color-mix(in oklab, var(--c-accent) 48%, transparent);
+/* Touch-safe: lift only on real hover devices (no sticky hover on tap) */
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 40px color-mix(in oklab, var(--c-accent) 48%, transparent);
+  }
 }
 .pill-solid-gold {
   background: linear-gradient(135deg, var(--c-gold), color-mix(in oklab, var(--c-gold) 70%, #a86a00));
@@ -378,6 +427,9 @@ html.light {
   pointer-events: none;
   border-radius: 999px;
   will-change: transform;
+  /* Parked off-screen until the first pointermove — otherwise both shapes
+     render at the viewport origin on every page load. */
+  transform: translate3d(-100px, -100px, 0);
 }
 .cursor-cross {
   width: 14px; height: 14px;
@@ -425,6 +477,11 @@ html.light {
    CHAPTERS — forced ink ↔ parchment rhythm
    (independent of the global theme toggle)
    ─────────────────────────────────────────────── */
+/* `.ink-tokens` is the palette half only — no background — so fixed chrome
+   that floats over an ink chapter (the nav at scroll-top, over the hero)
+   can adopt the chapter palette without painting over it. `.ink-chapter`
+   is the same palette plus the chapter's own surface. */
+.ink-tokens,
 .ink-chapter {
   --c-bg:        #0b0e18;
   --c-surface:   #121629;
@@ -436,21 +493,23 @@ html.light {
   --c-gold:      #f2b33d;
   --c-hot:       #e65252;
   --c-clay:      #c97b5a;
+}
+.ink-chapter {
   background: var(--c-bg);
   color: var(--c-ink);
   color-scheme: dark;
 }
 
 .parchment {
-  --c-bg:        #f5f0e6;
-  --c-surface:   #fbf8f1;
+  --c-bg:        #f3efe8;  /* ivory */
+  --c-surface:   #ffffff;  /* surface */
   --c-surface-hi:#ffffff;
-  --c-ink:       #1c1712;
-  --c-muted:     #6e675c;
-  --c-border:    #ddd5c4;
-  --c-accent:    #2a63f5;
-  --c-gold:      #9a6a0c;
-  --c-hot:       #c23b3b;
+  --c-ink:       #161616;  /* text */
+  --c-muted:     #6a665f;  /* muted */
+  --c-border:    #d9d4ca;  /* hairline */
+  --c-accent:    #7d6544;  /* champagne */
+  --c-gold:      #7d6544;  /* champagne — verified marks */
+  --c-hot:       #8e4a4a;  /* rosewood */
   --c-clay:      #b06a49;
   background: var(--c-bg);
   color: var(--c-ink);
@@ -466,8 +525,19 @@ html.light {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.05'/%3E%3C/svg%3E");
 }
 .parchment .scene-label,
-.parchment .section-label-mono { color: #6e675c; }
-.parchment .scene-label b { color: #9a6a0c; }
+.parchment .section-label-mono { color: #6a665f; }
+.parchment .scene-label b { color: #7d6544; }
+
+/* Light theme — champagne pill ramps (white text per on-highlight token) */
+html.light .pill,
+.parchment .pill {
+  background: linear-gradient(135deg, var(--c-accent) 0%, color-mix(in oklab, var(--c-accent) 75%, #2a2118) 100%);
+}
+html.light .pill-solid-gold,
+.parchment .pill-solid-gold {
+  background: linear-gradient(135deg, var(--c-gold), color-mix(in oklab, var(--c-gold) 70%, #3a3020));
+  color: #ffffff;
+}
 
 /* ───────────────────────────────────────────────
    REDUCED MOTION — kill switch at every layer

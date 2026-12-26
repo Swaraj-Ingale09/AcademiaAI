@@ -36,9 +36,11 @@ EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="AcademiaAI <noreply@academiaai.com>")
 
-# Production-only apps
+# Production-only apps.
+# NOTE: django_prometheus is already in base INSTALLED_APPS — appending it
+# here created a duplicate app label and crashed startup with
+# ImproperlyConfigured ("Application labels collide").
 INSTALLED_APPS += [
-    "django_prometheus",
     "django_ratelimit",  # Rate limiting for production
 ]
 
@@ -51,7 +53,9 @@ CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS")
 
 # Cache timeout for production (longer)
-CACHES["default"]["TIMEOUT"] = 600  # 10 minutes
+# setdefault: the LocMem fallback cache (Redis down) has no TIMEOUT key —
+# assigning directly raised KeyError at boot.
+CACHES["default"].setdefault("TIMEOUT", 600)  # 10 minutes
 
 # REST Framework - disable browsable API in production
 REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = [

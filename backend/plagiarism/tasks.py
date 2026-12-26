@@ -25,13 +25,13 @@ def run_plagiarism_scan(self, scan_id, text, user_id, document_name):
 
         user = User.objects.get(id=user_id)
         service = PlagiarismCheckService()
-        completed_scan = service.run_scan(text, user, document_name)
+        completed_scan = service.run_scan(scan, text, user)
 
         user.add_storage(len(text.encode("utf-8")))
 
         logger.info(f"Scan {scan_id} completed for user {user_id}")
         return {
-            "status": "completed",
+            "status": completed_scan.status,
             "scan_id": completed_scan.id,
             "overall_score": completed_scan.overall_score,
             "ai_generated_score": completed_scan.ai_generated_score,

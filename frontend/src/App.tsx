@@ -9,12 +9,14 @@ import Layout from "@/components/Layout";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Preloader from "@/components/Preloader";
 import CustomCursor from "@/components/effects/CustomCursor";
+import PerfOverlay from "@/components/effects/PerfOverlay";
 import NotFound from "@/pages/NotFound";
 
 const Landing = lazy(() => import("@/pages/Landing"));
 const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
+const EmailVerificationRequired = lazy(() => import("@/pages/EmailVerificationRequired"));
 const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
@@ -29,6 +31,12 @@ const ResearchSearch = lazy(() => import("@/pages/ResearchSearch"));
 const WritingAnalysis = lazy(() => import("@/pages/WritingAnalysis"));
 const DocumentCompare = lazy(() => import("@/pages/DocumentCompare"));
 const ScanHistory = lazy(() => import("@/pages/ScanHistory"));
+
+/* Warm the hero's WebGL chunk (~870 kB) from the very first module eval so it
+   downloads *alongside* the Landing chunk instead of serialising after it.
+   Measured on the prod build: hero mounts at 1397ms with this vs 1822ms
+   without, and the scene reveals at 2358ms vs 3446ms. */
+void import("@/scenes/HeroScene");
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -121,8 +129,11 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  const { fetchProfile } = useAuthStore();
-  const { theme } = useThemeStore();
+  /* Selector subscriptions: profile/theme state changes must NOT
+     re-render the whole route tree (a full landing re-render is
+     tens of ms of main-thread work at exactly the wrong moment). */
+  const fetchProfile = useAuthStore((s) => s.fetchProfile);
+  const theme = useThemeStore((s) => s.theme);
 
   useEffect(() => {
     document.documentElement.classList.remove("light", "dark");
@@ -140,14 +151,21 @@ export default function App() {
           {/* Cinematic layer: cold-open preloader + film grain + custom cursor */}
           <Preloader />
           <CustomCursor />
+          {/* Frame meter for QA: open any page with ?perf=1 */}
+          {window.location.search.includes("perf=1") && <PerfOverlay />}
           <div className="dotfield" aria-hidden="true" />
           <Suspense fallback={<PageLoader />}>
             <Routes>
               {/* ── Public routes (no per-route boundary needed) ── */}
-              <Route path="/" element={<PublicRoute><Landing /></PublicRoute>} />
+              {/* Landing is public for everyone — signed-in users browse it
+                  too (nav then shows only "Get started"); PublicRoute stays
+                  on login/register/forgot-password so authed users skip them */}
+              <Route path="/" element={<Landing />} />
               <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
               <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
               <Route path="/verify-email/:token" element={<VerifyEmail />} />
+              {/* 403 recovery target — reachable signed-in or signed-out */}
+              <Route path="/verify-email-required" element={<EmailVerificationRequired />} />
               <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
               <Route path="/reset-password/:token" element={<ResetPassword />} />
 
@@ -290,7 +308,7 @@ export default function App() {
                 iconTheme: { primary: "#10b981", secondary: "#fff" },
               },
               error: {
-                iconTheme: { primary: "#ef4444", secondary: "#fff" },
+                iconTheme: { primary: "#8e4a4a", secondary: "#fff" },
               },
             }}
           />

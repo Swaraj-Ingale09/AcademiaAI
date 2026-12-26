@@ -5,50 +5,81 @@ export default {
   theme: {
     extend: {
       colors: {
-        /* ── Brand (Electric Azure — AcademiaAI primary) ── */
+        /* ── Brand (Champagne — verified marks & accents) ── */
         brand: {
-          50:  "#eef4ff",
-          100: "#dce8ff",
-          200: "#bdd2ff",
-          300: "#93b5ff",
-          400: "#6691ff",
-          500: "#3d7bff",
-          600: "#2a63f5",
-          700: "#214fe0",
-          800: "#1f41b6",
-          900: "#1f3a8f",
-          950: "#172554",
+          50:  "#f8f5f0",
+          100: "#f0ebe1",
+          200: "#e0d6c4",
+          300: "#cbbb9f",
+          400: "#ac9673",
+          500: "#907a56",
+          600: "#7d6544", /* champagne */
+          700: "#6a573c",
+          800: "#55462f",
+          900: "#44382a",
+          950: "#2a2118",
         },
 
-        /* ── Surface (warm parchment light ↔ midnight ink dark) ── */
+        /* ── Surface (ivory light ↔ warm ink dark) ── */
         surface: {
-          0:   "#ffffff",
-          50:  "#f5f0e6",
-          100: "#efe9dc",
-          200: "#e5dece",
-          300: "#d4cbb8",
-          400: "#b3a992",
-          500: "#8a8170",
-          600: "#6b6355",
-          700: "#4a453c",
-          800: "#151929",
-          900: "#101322",
-          950: "#0b0e18",
+          0:   "#ffffff", /* surface — sheets & panels */
+          50:  "#f3efe8", /* ivory — page background */
+          100: "#ede8df",
+          200: "#d9d4ca", /* hairline — borders */
+          300: "#c5bfb2",
+          400: "#a8a296",
+          500: "#6a665f", /* muted — secondary text */
+          600: "#56534d",
+          700: "#403e39",
+          800: "#26241f",
+          900: "#161616", /* text — primary */
+          950: "#0d0d0c",
         },
 
-        /* ── Accent (Scholar Gold) ── */
+        /* ── Accent (Champagne — same family as brand) ── */
         accent: {
-          50:  "#fdf8ec",
-          100: "#faefcf",
-          200: "#f5e09a",
-          300: "#f2cd65",
-          400: "#f2b33d",
-          500: "#e99a1f",
-          600: "#cc7a15",
-          700: "#a65b15",
-          800: "#864817",
-          900: "#6e3c16",
-          950: "#401f09",
+          50:  "#f8f5f0",
+          100: "#f0ebe1",
+          200: "#e0d6c4",
+          300: "#cbbb9f",
+          400: "#ac9673",
+          500: "#907a56",
+          600: "#7d6544",
+          700: "#6a573c",
+          800: "#55462f",
+          900: "#44382a",
+          950: "#2a2118",
+        },
+
+        /* ── Error states (Rosewood — errors & problems) ── */
+        red: {
+          50:  "#f8f1f1",
+          100: "#f0dede",
+          200: "#e1c6c6",
+          300: "#cca1a1",
+          400: "#b47b7b",
+          500: "#8e4a4a", /* rosewood */
+          600: "#7c4141",
+          700: "#6b3838",
+          800: "#5a3030",
+          900: "#4a2828",
+          950: "#2e1818",
+        },
+
+        /* ── Slate remapped to warm neutrals (cool blue-gray clashes
+             with the ivory palette; lightness steps preserved) ── */
+        slate: {
+          50:  "#f7f5f1",
+          100: "#eeebe5",
+          200: "#e1ddd4",
+          300: "#cbc6bb",
+          400: "#a39d92",
+          500: "#6f6a62", /* muted-family secondary text */
+          600: "#57534b",
+          700: "#3f3c36",
+          800: "#292723",
+          900: "#1a1815",
+          950: "#0d0c0b",
         },
       },
 
@@ -92,8 +123,8 @@ export default {
         "card-dark-md":  "0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)",
 
         /* Brand glows */
-        "glow-brand":   "0 0 20px rgba(61,123,255,0.3), 0 0 40px rgba(61,123,255,0.1)",
-        "glow-brand-sm":"0 0 12px rgba(61,123,255,0.25)",
+        "glow-brand":   "0 0 20px rgba(125,101,68,0.3), 0 0 40px rgba(125,101,68,0.1)",
+        "glow-brand-sm":"0 0 12px rgba(125,101,68,0.25)",
         "glow-success": "0 0 16px rgba(16,185,129,0.25)",
         "glow-danger":  "0 0 16px rgba(239,68,68,0.25)",
 
@@ -104,9 +135,9 @@ export default {
 
       backgroundImage: {
         /* Gradient presets */
-        "gradient-brand":    "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)",
-        "gradient-brand-v":  "linear-gradient(180deg, #6366f1 0%, #4f46e5 100%)",
-        "gradient-accent":   "linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)",
+        "gradient-brand":    "linear-gradient(135deg, #907a56 0%, #7d6544 100%)",
+        "gradient-brand-v":  "linear-gradient(180deg, #907a56 0%, #7d6544 100%)",
+        "gradient-accent":   "linear-gradient(135deg, #7d6544 0%, #6a573c 100%)",
         "gradient-warm":     "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
         "gradient-danger":   "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
         "gradient-success":  "linear-gradient(135deg, #10b981 0%, #059669 100%)",
@@ -115,8 +146,8 @@ export default {
         "gradient-sky":      "linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)",
 
         /* Dark surfaces */
-        "surface-dark":   "linear-gradient(180deg, #0e1018 0%, #080a17 100%)",
-        "sidebar-dark":   "linear-gradient(180deg, #0c0e1a 0%, #080a17 100%)",
+        "surface-dark":   "linear-gradient(180deg, #1f1c17 0%, #141210 100%)",
+        "sidebar-dark":   "linear-gradient(180deg, #1c1915 0%, #121110 100%)",
 
         /* Noise / grid overlays */
         "grid-light": "linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)",

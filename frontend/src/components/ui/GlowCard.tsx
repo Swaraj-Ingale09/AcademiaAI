@@ -18,8 +18,8 @@ export default function GlowCard({
   delay = 0,
 }: GlowCardProps) {
   const glowStyles = {
-    indigo: "hover:shadow-[0_20px_60px_-15px_rgba(61,123,255,0.18)] hover:border-brand-500/25",
-    purple: "hover:shadow-[0_20px_60px_-15px_rgba(242,179,61,0.16)] hover:border-accent-500/25",
+    indigo: "hover:shadow-[0_20px_60px_-15px_rgba(125,101,68,0.18)] hover:border-brand-500/25",
+    purple: "hover:shadow-[0_20px_60px_-15px_rgba(125,101,68,0.16)] hover:border-accent-500/25",
     pink: "hover:shadow-[0_20px_60px_-15px_rgba(236,72,153,0.15)] hover:border-pink-500/20",
     none: "",
   };
@@ -31,7 +31,7 @@ export default function GlowCard({
       transition={{ duration: 0.5, delay, ease: [0.19, 1, 0.22, 1] }}
       className={cn(
         "glass-card",
-        hover && "transition-all duration-500 ease-out hover:-translate-y-1",
+        hover && "transition duration-500 ease-out [@media(hover:hover)]:hover:-translate-y-1",
         hover && glowStyles[glowColor],
         className
       )}

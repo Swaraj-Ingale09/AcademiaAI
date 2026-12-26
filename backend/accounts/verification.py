@@ -20,6 +20,11 @@ def generate_verification_token(user_id: int) -> str:
     return serializer.dumps(user_id, salt="email-verification")
 
 
+def build_verification_url(token: str) -> str:
+    """Frontend URL that completes email verification for ``token``."""
+    return f"{settings.FRONTEND_URL}/verify-email/{token}"
+
+
 def verify_token(token: str) -> int | None:
     serializer = _get_serializer()
     try:

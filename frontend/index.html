@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b0e18" />
+    <meta name="theme-color" content="#f3efe8" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="AcademiaAI" />
 
@@ -42,30 +42,43 @@
     <!-- Preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://api.groq.com" />
 
-    <!-- Fonts: Bricolage Grotesque (display) · Inter Tight (body) · JetBrains Mono (data) -->
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- Fonts: Bricolage Grotesque (display) · Inter Tight (body) · JetBrains Mono (data)
+         Loaded async: as a render-blocking stylesheet this external request held
+         first paint for ~350ms, and would stall it indefinitely if
+         fonts.googleapis.com were slow or blocked. `display=swap` already means
+         the fallback paints first, so nothing visible changes. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    </noscript>
 
     <!-- Pre-paint theme script: prevents flash of wrong theme -->
     <script>
       (function () {
         try {
           var t = localStorage.getItem("theme");
-          var cls = t === "light" ? "light" : "dark";
+          var cls = t === "dark" ? "dark" : "light";
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(cls);
         } catch (e) {}
       })();
     </script>
 
-    <!-- Preload critical assets -->
-    <link rel="preload" href="/src/main.tsx" as="script" />
+    <!--
+      NOTE: do NOT preload /src/main.tsx here. That path only exists under the
+      dev server, 404s in a production build, and the mismatched credentials
+      mode produces a console warning. Vite handles entry preloading itself.
+    -->
 
-    <!-- Security headers -->
+    <!--
+      Security headers that are valid in <meta>.
+      X-Frame-Options CANNOT be set via <meta> (browsers reject it and log an
+      error) — set it in the server config instead; see nginx/ and the Django
+      middleware. Clickjacking protection is enforced there.
+    -->
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
-    <meta http-equiv="X-Frame-Options" content="DENY" />
-    <meta http-equiv="X-XSS-Protection" content="1; mode=block" />
     <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
   </head>
   <body class="bg-surface-50 dark:bg-[#080a17] antialiased">

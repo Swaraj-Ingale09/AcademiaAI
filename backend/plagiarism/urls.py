@@ -9,6 +9,7 @@ from .fixer_views import (
     AIDetectView,
 )
 from .report_views import ScanReportView, ScanReportDownloadView
+from .defense_views import DefenseAssistantView
 
 urlpatterns = [
     path("check/", PlagiarismCheckView.as_view(), name="plagiarism-check"),
@@ -23,6 +24,8 @@ urlpatterns = [
     path("humanize/", HumanizeView.as_view(), name="humanize"),
     # AI Detection
     path("ai-detect/", AIDetectView.as_view(), name="ai-detect"),
+    # AI Defense Assistant
+    path("defense/<int:scan_id>/", DefenseAssistantView.as_view(), name="defense-assistant"),
     # Reports
     path("report/<int:scan_id>/", ScanReportView.as_view(), name="scan-report-json"),
     path("report/<int:scan_id>/download/", ScanReportDownloadView.as_view(), name="scan-report-download"),

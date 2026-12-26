@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { EXPO_OUT } from "@/lib/cinematic";
 
@@ -11,7 +11,8 @@ type Phase = "count" | "wipe" | "done";
 export default function Preloader() {
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(reduce ? "done" : "count");
-  const [pct, setPct] = useState(0);
+  const numRef = useRef<HTMLSpanElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (reduce) return;
@@ -23,21 +24,25 @@ export default function Preloader() {
     } catch { /* sessionStorage unavailable — play the preloader */ }
 
     const start = performance.now();
-    const DURATION = 1400;
+    const DURATION = 600;
     let raf = 0;
     const tick = (now: number) => {
       const p = Math.min((now - start) / DURATION, 1);
       const eased = 1 - Math.pow(1 - p, 3);
-      setPct(Math.round(eased * 100));
+      // Direct DOM writes — zero React re-renders during the count
+      if (numRef.current) numRef.current.textContent = String(Math.round(eased * 100)).padStart(3, "0");
+      if (barRef.current) barRef.current.style.transform = `scaleX(${eased})`;
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
 
-    const t1 = setTimeout(() => setPhase("wipe"), 1550);
+    // Wipe starts while the count is still easing out; the veil must outlast
+    // both the blade slide and its own fade or the unmount cuts them short.
+    const t1 = setTimeout(() => setPhase("wipe"), 700);
     const t2 = setTimeout(() => {
       setPhase("done");
       try { sessionStorage.setItem("academia-preloaded", "1"); } catch { /* ignore */ }
-    }, 2350);
+    }, 1250);
 
     return () => {
       cancelAnimationFrame(raf);
@@ -52,26 +57,23 @@ export default function Preloader() {
     <AnimatePresence>
       <motion.div
         key="veil"
-        className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#0b0e18]"
+        className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[var(--c-bg)]"
         initial={{ opacity: 1 }}
         animate={{ opacity: phase === "wipe" ? 0 : 1 }}
-        transition={{ duration: 0.65, ease: EXPO_OUT, delay: phase === "wipe" ? 0.35 : 0 }}
+        transition={{ duration: 0.35, ease: EXPO_OUT, delay: phase === "wipe" ? 0.2 : 0 }}
         aria-hidden="true"
       >
-        {/* Diagonal aperture blades */}
+        {/* Aperture blade — composited translateX wipe (clip-path
+            animation used to repaint the full screen every frame) */}
         <motion.div
-          className="absolute inset-0 bg-[#0b0e18]"
+          className="absolute inset-0 bg-[var(--c-bg)]"
           style={{
             background:
-              "linear-gradient(135deg, #121629 0%, #0b0e18 55%, #0e1120 100%)",
+              "linear-gradient(135deg, var(--c-surface) 0%, var(--c-bg) 55%, var(--c-surface-hi) 100%)",
           }}
-          initial={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%)" }}
-          animate={
-            phase === "wipe"
-              ? { clipPath: "polygon(100% 0, 100% 0, 100% 100%, 100% 100%)" }
-              : {}
-          }
-          transition={{ duration: 0.8, ease: EXPO_OUT }}
+          initial={{ x: 0 }}
+          animate={{ x: phase === "wipe" ? "100%" : 0 }}
+          transition={{ duration: 0.5, ease: EXPO_OUT }}
         />
 
         {/* Wordmark */}
@@ -79,30 +81,31 @@ export default function Preloader() {
           className="relative z-10 flex flex-col items-center"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: phase === "wipe" ? 0 : 1, y: 0 }}
-          transition={{ duration: 0.7, ease: EXPO_OUT, delay: 0.1 }}
+          transition={{ duration: 0.4, ease: EXPO_OUT, delay: 0.08 }}
         >
-          <span className="display text-2xl font-extrabold tracking-tight text-[#f2ede2]">
+          <span className="display text-2xl font-extrabold tracking-tight text-[var(--c-ink)]">
             Academia<span className="grad-text">AI</span>
           </span>
 
-          {/* Counter */}
-          <div className="mt-6 flex items-baseline gap-1 font-mono text-[#9aa2bc]">
-            <span className="display text-5xl font-extrabold tabular-nums text-[#f2ede2]">
-              {String(pct).padStart(3, "0")}
+          {/* Counter — written directly via ref during the count */}
+          <div className="mt-6 flex items-baseline gap-1 font-mono text-[var(--c-muted)]">
+            <span ref={numRef} className="display text-5xl font-extrabold tabular-nums text-[var(--c-ink)]">
+              000
             </span>
             <span className="text-sm">%</span>
           </div>
 
-          {/* Azure→gold rule */}
-          <div className="mt-5 h-px w-56 overflow-hidden bg-white/10">
+          {/* Champagne rule */}
+          <div className="mt-5 h-px w-56 overflow-hidden bg-[var(--c-border)]">
             <div
+              ref={barRef}
               className="grad-rule h-full origin-left transition-transform duration-150 ease-out"
-              style={{ transform: `scaleX(${pct / 100})` }}
+              style={{ transform: "scaleX(0)" }}
             />
           </div>
 
           <motion.p
-            className="mt-4 font-mono text-[11px] tracking-widest text-[#9aa2bc]"
+            className="mt-4 font-mono text-[11px] tracking-widest text-[var(--c-muted)]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.4, duration: 0.5 }}
