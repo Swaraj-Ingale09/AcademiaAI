@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAIDetect } from "@/hooks/useAIDetector";
 import {
@@ -11,7 +11,8 @@ import {
   ChevronUp,
   Sparkles,
 } from "lucide-react";
-import { ScoreRing } from "@/ui";
+import { ScoreRing } from "@/components/ui";
+import { formatDecimal, formatPercentage } from "@/utils";
 
 type AIResult = {
   overall_score: number;
@@ -101,7 +102,7 @@ export default function AIDetector() {
 
         {/* Header */}
         <div className="flex items-start gap-4 mb-6">
-          <div className="tool-icon-wrap relative bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(201,169,106,0.35)]">
+          <div className="tool-icon-wrap relative bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(125,101,68,0.35)]">
             <Brain className="w-5 h-5 text-white" />
             <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full gold-dot" />
           </div>
@@ -231,7 +232,7 @@ export default function AIDetector() {
                         result.overall_score
                       )}`}
                     >
-                      {result.overall_score.toFixed(1)}%
+                      {formatPercentage(result.overall_score)}
                     </span>
                   </p>
 
@@ -239,7 +240,7 @@ export default function AIDetector() {
                   <p className="text-sm text-surface-500 dark:text-surface-400">
                     Model Confidence:{" "}
                     <span className="font-bold text-accent-600 dark:text-accent-400 tabular-nums">
-                      {result.confidence.toFixed(1)}%
+                      {formatPercentage(result.confidence)}
                     </span>
                   </p>
                 </div>
@@ -298,7 +299,7 @@ export default function AIDetector() {
                         {formatLabel(key)}
                       </span>
                       <span className="text-sm font-mono font-semibold text-surface-900 dark:text-white tabular-nums flex-shrink-0">
-                        {(value as number).toFixed(3)}
+                        {formatDecimal(value, 3)}
                       </span>
                     </motion.div>
                   ))}
@@ -370,7 +371,7 @@ export default function AIDetector() {
                               p.score
                             )}`}
                           >
-                            {p.score.toFixed(0)}%
+                            {formatPercentage(p.score, 0)}
                           </span>
                           <p className="text-[10px] text-surface-400 mt-0.5">
                             {p.word_count}w

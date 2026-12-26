@@ -29,25 +29,35 @@ class PlagiarismEngine:
     def _init_search_engines(self):
         from services.semantic_scholar import SemanticScholarEngine
         from services.citation_service import CrossRefEngine, OpenAlexEngine
+        from services.core_engine import CoreEngine
 
         scholar = SemanticScholarEngine()
         crossref = CrossRefEngine()
         openalex = OpenAlexEngine()
+        core = CoreEngine()
 
         self.search_engines.append(scholar)
-        logger.info("Semantic Scholar engine: ENABLED")
+        # DEBUG: this runs on every PlagiarismEngine() construction (every
+        # scan) — at INFO it logged "ENABLED" hundreds of times a day.
+        logger.debug("Semantic Scholar engine: ENABLED")
+
+        if core.enabled:
+            self.search_engines.append(core)
+            logger.debug("CORE.ac.uk engine: ENABLED")
+        else:
+            logger.debug("CORE.ac.uk engine: DISABLED (no CORE_API_KEY)")
 
         if crossref.enabled:
             self.search_engines.append(crossref)
-            logger.info("CrossRef engine: ENABLED")
+            logger.debug("CrossRef engine: ENABLED")
         else:
-            logger.info("CrossRef engine: DISABLED (no API key)")
+            logger.debug("CrossRef engine: DISABLED (no API key)")
 
         if openalex.enabled:
             self.search_engines.append(openalex)
-            logger.info("OpenAlex engine: ENABLED")
+            logger.debug("OpenAlex engine: ENABLED")
         else:
-            logger.info("OpenAlex engine: DISABLED")
+            logger.debug("OpenAlex engine: DISABLED")
 
     def _get_cache_key(self, sentence: str) -> str:
         h = hashlib.md5(sentence.lower().strip().encode()).hexdigest()
@@ -161,8 +171,13 @@ class PlagiarismEngine:
         ngram = self._ngram_similarity(text1, text2)
         token_sort = self._token_sort_ratio(text1, text2)
 
-        # Weight: cosine most important, token sort catches rearrangements
-        return round(cosine * 35 + jaccard * 25 + ngram * 20 + token_sort * 20, 2)
+        # Weight: cosine most important, token sort catches rearrangements.
+        # Each component is already a 0-100 percentage and the weights sum to
+        # 100, so the weighted sum must be scaled back down. Without the /100
+        # this returned 0-10000, which made _classify_match() report every
+        # single match as "exact" with maximum confidence.
+        weighted = cosine * 35 + jaccard * 25 + ngram * 20 + token_sort * 20
+        return round(max(0.0, min(100.0, weighted / 100.0)), 2)
 
     def _cosine_similarity(self, text1: str, text2: str) -> float:
         try:
@@ -207,9 +222,11 @@ class PlagiarismEngine:
             return 0.0
         m, n = len(s1), len(s2)
         if m > 500 or n > 500:
-            # Truncate for performance
+            # Truncate for performance. Re-measure after slicing: forcing
+            # m, n = 500, 500 when only ONE side was long left the shorter
+            # string under-length, and s2[j - 1] then raised IndexError.
             s1, s2 = s1[:500], s2[:500]
-            m, n = 500, 500
+            m, n = len(s1), len(s2)
         prev = [0] * (n + 1)
         for i in range(1, m + 1):
             curr = [0] * (n + 1)

@@ -4,10 +4,10 @@ import json
 import logging
 import requests
 
-logger = logging.getLogger("apps")
+from services import citation_formatter
+from services.groq_service import _call_groq
 
-GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "qwen-qwq-32b"
+logger = logging.getLogger("apps")
 
 
 class CrossRefEngine:
@@ -140,66 +140,136 @@ class OpenAlexEngine:
 
 
 class CitationService:
-    """Citation generation and management service."""
+    """Citation generation and management service.
+
+    Formatting is deterministic by default (real CSL styles via citeproc,
+    or the built-in engine as fallback) — zero network, zero LLM quota,
+    byte-identical output for identical input. The LLM path only runs when
+    ``CITATION_ENGINE=llm``, and even then degrades to the local engines
+    instead of failing the request.
+    """
 
     def generate_citation(self, source: dict, style: str = "apa") -> dict:
-        """Generate a formatted citation from source metadata."""
-        api_key = os.environ.get("GROQ_API_KEY", "")
-        if not api_key:
-            return {"success": False, "error": "GROQ_API_KEY not configured"}
+        """Generate a formatted citation from source metadata.
 
+        Returns ``{"success": bool, "citation": str, "engine": str}``.
+        """
+        if citation_formatter.engine() == "llm":
+            result = self._llm_citation(source, style)
+            if result.get("success"):
+                return result
+            # LLM failed → deterministic engines rather than a dead request.
+        return citation_formatter.format_citation(source, style)
+
+    def _llm_citation(self, source: dict, style: str) -> dict:
+        if not isinstance(source, dict):
+            return {
+                "success": False,
+                "error": "source must be an object",
+                "citation": "",
+            }
         system_prompt = (
             f"Generate a citation in {style.upper()} format from the following source metadata. "
             "Return ONLY the formatted citation string, nothing else."
         )
-        user_prompt = f"Source metadata:\n{json.dumps(source, indent=2)}"
+        user_prompt = f"Source metadata:\n{json.dumps(source, indent=2, default=str)}"
+        result = _call_groq(system_prompt, user_prompt, temperature=0.2, max_tokens=500)
+        if not result.get("success"):
+            return {
+                "success": False,
+                "error": result.get("error", "Citation generation failed"),
+                "citation": "",
+            }
+        cleaned = self._strip_wrapping(result.get("content", ""))
+        if not cleaned:
+            return {
+                "success": False,
+                "error": "Empty citation returned by model",
+                "citation": "",
+            }
+        return {"success": True, "citation": cleaned, "engine": "llm"}
 
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "model": GROQ_MODEL,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            "temperature": 0.2,
-            "max_tokens": 500,
-        }
+    @staticmethod
+    def _strip_wrapping(content: str) -> str:
+        """Strip markdown fences / wrapping quotes the model sometimes adds.
 
-        try:
-            response = requests.post(GROQ_API_URL, headers=headers, json=payload, timeout=30)
-            response.raise_for_status()
-            data = response.json()
-            content = data["choices"][0]["message"]["content"]
-            if "" in content:
-                content = content[content.index("") + 8:].strip()
-            return {"success": True, "citation": content.strip()}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        (A previous version sliced content by 8 chars on an empty-string
+        match, which silently chopped the first 8 chars of EVERY citation.)
+        """
+        cleaned = (content or "").strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.strip("`").strip()
+            if cleaned.lower().startswith(("text", "bibtex", "apa", "mla", "chicago", "ieee")):
+                cleaned = cleaned.split("\n", 1)[-1] if "\n" in cleaned else cleaned
+        return cleaned.strip().strip('"').strip("'").strip()
 
     def generate_bibliography(self, sources: list, style: str = "apa") -> dict:
-        """Generate a full bibliography from multiple sources."""
-        citations = []
-        for source in sources:
-            result = self.generate_citation(source, style)
-            if result["success"]:
-                citations.append(result["citation"])
-            else:
-                citations.append(f"[Citation generation failed for: {source.get('title', 'Unknown')}]")
+        """Generate a full bibliography from multiple sources.
 
-        citations.sort(key=lambda x: x.split(",")[0] if "," in x else x)
+        With ``CITATION_ENGINE=llm`` this is ONE batched LLM call for the
+        whole list (the old code made N sequential calls, one per source —
+        N× the quota and N× the latency). Any batch failure falls back to
+        the deterministic engines, so callers always get a complete list
+        with visible failure markers instead of a half-missing bibliography.
+        """
+        if citation_formatter.engine() == "llm":
+            batch = self._llm_bibliography(sources, style)
+            if batch is not None:
+                citations = sorted(
+                    batch, key=lambda x: x.split(",")[0] if "," in x else x
+                )
+                return {
+                    "success": True,
+                    "citations": citations,
+                    "failed": [],
+                    "style": style,
+                    "count": len(citations),
+                }
+        return citation_formatter.format_bibliography(sources, style)
 
-        return {
-            "success": True,
-            "citations": citations,
-            "style": style,
-            "count": len(citations),
-        }
+    def _llm_bibliography(self, sources: list, style: str):
+        """Batch-format every source in ONE call; None → fall back local."""
+        if not isinstance(sources, list) or not sources:
+            return None
+        if not all(isinstance(s, dict) for s in sources):
+            return None
+        system_prompt = (
+            f"Format each object in the JSON array as a {style.upper()} reference. "
+            "Return ONLY a JSON array of strings with exactly one entry per input "
+            "object, in the same order. No markdown fences, no commentary."
+        )
+        result = _call_groq(
+            system_prompt,
+            json.dumps(sources, default=str),
+            temperature=0.1,
+            max_tokens=min(4096, 400 * len(sources) + 400),
+        )
+        if not result.get("success"):
+            return None
+        content = result.get("content", "")
+        try:
+            start = content.index("[")
+            end = content.rindex("]") + 1
+            parsed = json.loads(content[start:end])
+        except (ValueError, json.JSONDecodeError):
+            return None
+        if not isinstance(parsed, list) or len(parsed) != len(sources):
+            return None
+        entries = []
+        for item in parsed:
+            text = item.strip() if isinstance(item, str) else ""
+            if not text:
+                return None
+            entries.append(text)
+        return entries
 
-    def format_in_text_citation(self, source: dict, style: str = "apa") -> str:
-        """Generate an in-text citation."""
+    def format_in_text_citation(self, source: dict, style: str = "apa", number: int | None = None) -> str:
+        """Generate an in-text citation.
+
+        IEEE is numeric, so pass ``number`` when the reference position is known.
+        Without one we fall back to a meaningful author-year form rather than
+        emitting a literal placeholder.
+        """
         authors = source.get("authors", [])
         year = source.get("year", "n.d.")
 
@@ -220,7 +290,10 @@ class CitationService:
             else:
                 return f"({authors[0].split()[-1]} et al.)"
         elif style == "ieee":
-            return "[?]"
+            if number is not None:
+                return f"[{number}]"
+            surname = authors[0].split()[-1] if authors else "Author"
+            return f"[{surname}, {year}]"
         elif style == "chicago":
             if authors:
                 return f"({authors[0].split()[-1]} {year})"

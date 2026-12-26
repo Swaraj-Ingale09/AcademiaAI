@@ -40,23 +40,26 @@ export default class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="flex min-h-[400px] items-center justify-center p-xl">
-          <div className="w-full max-w-md rounded-lg border border-hairline bg-surface p-xl text-center">
-            <div
-              className="mx-auto mb-lg flex h-14 w-14 items-center justify-center rounded-md bg-raised text-flag"
-              aria-hidden="true"
-            >
-              <AlertTriangle className="h-7 w-7" />
+        <div className="min-h-[400px] flex items-center justify-center p-8">
+          <div className="glass-card-elevated p-8 max-w-md w-full text-center">
+            {/* Red gradient icon box */}
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-red-500/20 to-rose-600/10 border border-red-500/20 flex items-center justify-center mx-auto mb-5 shadow-[0_0_30px_rgba(239,68,68,0.12)]">
+              <AlertTriangle
+                className="w-8 h-8 text-red-500"
+                aria-hidden="true"
+              />
             </div>
 
-            <h2 className="font-display text-title text-ink">Something went wrong</h2>
-            <p className="mb-lg mt-xs text-body-sm leading-relaxed text-muted">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+              Something went wrong
+            </h2>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6 leading-relaxed">
               An unexpected error occurred. Please try again or refresh the page.
             </p>
 
             {this.state.error && (
               <p
-                className="mb-lg overflow-hidden text-ellipsis rounded-md border border-hairline bg-canvas p-md font-mono text-mono text-muted"
+                className="text-xs text-slate-400 dark:text-slate-500 mb-6 font-mono bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 p-3 rounded-xl overflow-hidden text-ellipsis"
                 role="alert"
               >
                 {this.state.error.message}
@@ -64,13 +67,12 @@ export default class ErrorBoundary extends Component<Props, State> {
             )}
 
             <button
-              type="button"
               onClick={this.handleReset}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-pill bg-action px-sm text-label font-medium text-action-fg transition-colors duration-quick ease-ease hover:bg-action-pressed"
+              className="btn-primary inline-flex items-center gap-2"
               aria-label="Try again"
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Try again
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              Try Again
             </button>
           </div>
         </div>

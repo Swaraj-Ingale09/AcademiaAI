@@ -1,4 +1,4 @@
-﻿import { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { useFormatCheck } from "@/hooks/useFormatCheck";
 import { FileCheck, Loader2, Upload, CheckCircle, XCircle } from "lucide-react";
@@ -69,7 +69,7 @@ export default function FormatVerifier() {
       >
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
-          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(201,169,106,0.35)]">
+          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(125,101,68,0.35)]">
             <FileCheck className="w-5 h-5 text-white" />
           </div>
           <div>

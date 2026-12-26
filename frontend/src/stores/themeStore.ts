@@ -1,4 +1,4 @@
-﻿import { create } from "zustand";
+import { create } from "zustand";
 
 interface ThemeState {
   theme: "dark" | "light";
@@ -9,15 +9,7 @@ interface ThemeState {
 function getInitialTheme(): "dark" | "light" {
   const stored = localStorage.getItem("theme");
   if (stored === "dark" || stored === "light") return stored;
-  return "dark"; // Ink and Proof default: dark study
-}
-
-function applyTheme(theme: "dark" | "light") {
-  localStorage.setItem("theme", theme);
-  document.documentElement.classList.remove("light", "dark");
-  document.documentElement.classList.add(theme);
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "dark" ? "#0B0F0E" : "#F4F1EA");
+  return "light"; // ivory is the default theme
 }
 
 export const useThemeStore = create<ThemeState>((set) => ({
@@ -27,8 +19,9 @@ export const useThemeStore = create<ThemeState>((set) => ({
   toggleTheme: () =>
     set((state) => {
       const newTheme = state.theme === "dark" ? "light" : "dark";
-      applyTheme(newTheme);
+      localStorage.setItem("theme", newTheme);
+      document.documentElement.classList.remove("light", "dark");
+      document.documentElement.classList.add(newTheme);
       return { theme: newTheme, isDark: newTheme === "dark" };
     }),
 }));
-

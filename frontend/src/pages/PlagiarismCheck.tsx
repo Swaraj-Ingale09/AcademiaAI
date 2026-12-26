@@ -1,4 +1,4 @@
-﻿import { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePlagiarismScan, useDownloadReport } from "@/hooks/usePlagiarism";
 import {
@@ -11,7 +11,11 @@ import {
   Shield,
   Download,
 } from "lucide-react";
-import { ScoreRing, UploadTray, type UploadStage } from "@/ui";
+import { ScoreRing } from "@/components/ui";
+import { formatPercentage } from "@/utils";
+import FileUploadProgress, {
+  type UploadStage,
+} from "@/components/FileUploadProgress";
 
 type Result = {
   overall_score: number;
@@ -119,15 +123,13 @@ export default function PlagiarismCheck() {
   };
 
   const result: Result | null =
-    results?.status === "completed" || results?.status === "degraded"
+    results?.status === "completed"
       ? {
           overall_score: results.overall_score,
           ai_generated_score: results.ai_generated_score,
           word_count: results.word_count,
           sources_searched: results.sources_searched,
-          // Backend always sends `matches`, but guard anyway — an undefined
-          // array here previously crashed the whole route.
-          matches: (results.matches ?? []).map((m) => ({
+          matches: results.matches.map((m) => ({
             matched_text: m.matched_text,
             source_url: m.source_url,
             source_title: m.source_title,
@@ -158,7 +160,7 @@ export default function PlagiarismCheck() {
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="tool-icon-wrap relative bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(201,169,106,0.35)]">
+          <div className="tool-icon-wrap relative bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(125,101,68,0.35)]">
             <Shield className="w-5 h-5 text-white" />
             <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full gold-dot" />
           </div>
@@ -306,7 +308,7 @@ export default function PlagiarismCheck() {
               exit={{ opacity: 0, y: -8 }}
               className="mt-4"
             >
-              <UploadTray
+              <FileUploadProgress
                 fileName={uploadFile.name}
                 fileSize={uploadFile.size}
                 stage={uploadStage}
@@ -336,11 +338,11 @@ export default function PlagiarismCheck() {
                 disabled={!scanId || downloadReport.isPending}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-white
                   bg-gradient-to-r from-brand-500 to-brand-600
-                  shadow-[0_4px_14px_rgba(201,169,106,0.3)]
-                  hover:shadow-[0_6px_20px_rgba(201,169,106,0.4)]
+                  shadow-[0_4px_14px_rgba(125,101,68,0.3)]
+                  hover:shadow-[0_6px_20px_rgba(125,101,68,0.4)]
                   hover:brightness-110
                   active:scale-[0.97]
-                  transition-all duration-200
+                  transition duration-200
                   glare
                   disabled:opacity-40 disabled:pointer-events-none"
               >
@@ -368,7 +370,7 @@ export default function PlagiarismCheck() {
                   <ScoreRing score={result.overall_score} size={72} strokeWidth={6} />
                   <div className="flex-1 min-w-0">
                     <p className="text-3xl font-bold font-display grad-text leading-none">
-                      {result.overall_score.toFixed(1)}
+                      {formatPercentage(result.overall_score)}
                       <span className="text-lg font-semibold text-surface-400 ml-0.5">%</span>
                     </p>
                     <p className="text-xs text-surface-500 dark:text-surface-400 mt-1.5">
@@ -409,7 +411,7 @@ export default function PlagiarismCheck() {
                   <ScoreRing score={result.ai_generated_score} size={72} strokeWidth={6} />
                   <div className="flex-1 min-w-0">
                     <p className="text-3xl font-bold font-display grad-text leading-none">
-                      {result.ai_generated_score.toFixed(1)}
+                      {formatPercentage(result.ai_generated_score)}
                       <span className="text-lg font-semibold text-surface-400 ml-0.5">%</span>
                     </p>
                     <p className="text-xs text-surface-500 dark:text-surface-400 mt-1.5">
@@ -531,7 +533,7 @@ export default function PlagiarismCheck() {
                             : "bg-accent-50 text-accent-700 border border-accent-200/60 dark:bg-accent-500/10 dark:text-accent-300 dark:border-accent-500/20"
                         }`}
                       >
-                        {m.similarity_score.toFixed(0)}%
+                        {formatPercentage(m.similarity_score, 0)}
                       </span>
                     </motion.div>
                   ))}

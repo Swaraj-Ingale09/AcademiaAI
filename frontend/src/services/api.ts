@@ -15,6 +15,35 @@ const api = axios.create({
 let isRefreshing = false;
 let failedQueue: { resolve: (token: string) => void; reject: (err: any) => void }[] = [];
 
+// ─── Auth-loop guards ────────────────────────────────────────────────────────
+// A 401 from these endpoints is an expected answer (wrong password, dead
+// session) — attempting a refresh for them is pointless, and redirecting
+// would reload the very page the user is on.
+const AUTH_ENDPOINTS = [
+  "/auth/login/",
+  "/auth/register/",
+  "/auth/token/refresh/",
+  "/auth/logout/",
+  "/auth/password",
+];
+
+// Pages where a failed refresh must never trigger a navigation: assigning
+// window.location.href on /login reloads it, the remount re-fires the
+// profile fetch, and that reload loop is what flooded the backend terminal.
+const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/verify-email"];
+
+// One failed refresh suppresses further refresh attempts for this long, so a
+// dead session produces at most one refresh per window instead of ~5/second.
+// Re-armed automatically by any successful response (or a later success).
+const REFRESH_BACKOFF_MS = 30_000;
+let refreshFailedAt = 0;
+
+const isAuthEndpoint = (url?: string) =>
+  !!url && AUTH_ENDPOINTS.some((p) => url.includes(p));
+
+const onAuthPage = () =>
+  AUTH_PAGES.some((p) => window.location.pathname.startsWith(p));
+
 const processQueue = (error: any, token: string | null) => {
   failedQueue.forEach((prom) => {
     if (error) {
@@ -37,10 +66,21 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Any success means the session works — re-arm refresh attempts.
+    refreshFailedAt = 0;
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const status = error.response?.status;
+    if (status === 401 && !originalRequest._retry && !isAuthEndpoint(originalRequest?.url)) {
+      // Backoff window after a failed refresh: reject immediately without
+      // hitting the refresh endpoint or navigating anywhere.
+      if (refreshFailedAt && Date.now() - refreshFailedAt < REFRESH_BACKOFF_MS) {
+        return Promise.reject(error);
+      }
+
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -80,13 +120,36 @@ api.interceptors.response.use(
         processQueue(null, newAccessToken);
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return api(originalRequest);
-      } catch (err) {
+      } catch (err: any) {
         processQueue(err, null);
-        // Clear localStorage and redirect to login on failed refresh
-        localStorage.removeItem("tokens");
-        window.location.href = "/login";
+        refreshFailedAt = Date.now();
+        const errStatus = err?.response?.status;
+        // 401/403 = the refresh credential is genuinely dead: drop the
+        // localStorage fallback and leave the page. Anything else (429 rate
+        // limit, 5xx, network blip) is transient — keep the credentials and
+        // just back off, or a single blip would log everyone out.
+        if (errStatus === 401 || errStatus === 403) {
+          localStorage.removeItem("tokens");
+          if (!onAuthPage()) {
+            window.location.href = "/login";
+          }
+        }
       } finally {
         isRefreshing = false;
+      }
+    }
+
+    // Email-verification gate: every AI feature returns 403 with this message
+    // until the user verifies. Send them to the recovery page instead of
+    // letting each feature fail with a dead-end toast.
+    if (error.response?.status === 403) {
+      const data = error.response?.data;
+      const msg = String(data?.detail || data?.message || "").toLowerCase();
+      if (msg.includes("verify your email")) {
+        const path = window.location.pathname;
+        if (path !== "/verify-email-required" && !path.startsWith("/verify-email")) {
+          window.location.assign("/verify-email-required");
+        }
       }
     }
     return Promise.reject(error);
@@ -94,16 +157,13 @@ api.interceptors.response.use(
 );
 
 export interface ScanSubmitResponse {
-  scan_id: number | string;
-  status: "pending" | "submitted";
-  message?: string;
+  scan_id: string;
+  status: "submitted";
 }
 
 export interface ScanStatusResponse {
-  id: number;
-  scan_id?: string;
-  status: "pending" | "processing" | "completed" | "degraded" | "failed";
-  document_name?: string;
+  scan_id: string;
+  status: "processing" | "completed" | "failed";
   overall_score: number;
   ai_generated_score: number;
   word_count: number;
@@ -112,22 +172,16 @@ export interface ScanStatusResponse {
   sources_searched: number;
   scanned_at: string;
   matches: {
-    id?: number;
     matched_text: string;
     source_url: string;
     source_title: string;
     source_snippet: string;
     similarity_score: number;
     match_type: string;
-    position_start?: number;
-    position_end?: number;
     confidence: number;
     engine: string;
   }[];
-  matches_count?: number;
-  ai_result?: { overall_score: number; confidence: number; model_version?: string } | null;
-  /** Non-null when an engine stage crashed/timed out — scores are partial. */
-  error?: string | null;
+  error?: string;
 }
 
 export const plagiarismApi = {

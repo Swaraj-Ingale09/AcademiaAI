@@ -45,7 +45,7 @@ export function useScanState() {
       stopPolling();
       abortRef.current = new AbortController();
       scanIdRef.current = scanId;
-      setState((prev) => ({ ...prev, status: "processing", scanId, error: null }));
+      setState((prev) => ({ ...prev, status: "processing", scanId }));
 
       intervalRef.current = setInterval(async () => {
         if (abortRef.current?.signal.aborted) return;
@@ -56,13 +56,6 @@ export function useScanState() {
             stopPolling();
             setState({ status: "completed", scanId, results: data, error: null });
             toast.success(`Scan complete — ${(100 - data.overall_score).toFixed(1)}% unique`);
-          } else if (data.status === "degraded") {
-            // Engine partially failed: stop polling, show results + warning.
-            // Previously this fell through and polled forever.
-            stopPolling();
-            const msg = data.error || "Scan completed with reduced coverage";
-            setState({ status: "completed", scanId, results: data, error: msg });
-            toast(msg, { icon: "⚠️" });
           } else if (data.status === "failed") {
             stopPolling();
             setState({
@@ -95,16 +88,10 @@ export function useScanState() {
     };
   }, [stopPolling]);
 
-  const setFailed = useCallback((message: string) => {
-    stopPolling();
-    setState({ status: "failed", scanId: null, results: null, error: message });
-  }, [stopPolling]);
-
   return {
     state,
     reset,
     pollScan,
-    setFailed,
     setSubmitting: useCallback(() => {
       setState({ status: "submitting", scanId: null, results: null, error: null });
     }, []),
@@ -112,7 +99,7 @@ export function useScanState() {
 }
 
 export function usePlagiarismScan() {
-  const { state, reset, pollScan, setFailed, setSubmitting } = useScanState();
+  const { state, reset, pollScan, setSubmitting } = useScanState();
 
   const submitText = useMutation({
     mutationFn: async (text: string) => {
@@ -121,7 +108,7 @@ export function usePlagiarismScan() {
       return data;
     },
     onSuccess: (data) => {
-      pollScan(String(data.scan_id));
+      pollScan(data.scan_id);
     },
     onError: (err: any) => {
       const msg =
@@ -130,10 +117,7 @@ export function usePlagiarismScan() {
         err.response?.data?.error ||
         "Scan failed";
       toast.error(msg);
-      // Route into the SAME state machine as polling so a later successful
-      // scan naturally overwrites this failure (the old `directState` shadow
-      // made one failed submit stick forever).
-      setFailed(msg);
+      setStateDirect({ status: "failed", scanId: null, results: null, error: msg });
     },
   });
 
@@ -152,7 +136,7 @@ export function usePlagiarismScan() {
       return data;
     },
     onSuccess: (data) => {
-      pollScan(String(data.scan_id));
+      pollScan(data.scan_id);
     },
     onError: (err: any) => {
       const msg =
@@ -161,11 +145,12 @@ export function usePlagiarismScan() {
         err.response?.data?.error ||
         "Scan failed";
       toast.error(msg);
-      setFailed(msg);
     },
   });
 
-  const currentState: ScanState = state;
+  const [directState, setStateDirect] = useState<ScanState | null>(null);
+
+  const currentState: ScanState = directState || state;
 
   return {
     ...currentState,
@@ -173,6 +158,7 @@ export function usePlagiarismScan() {
     submitFile,
     reset: () => {
       reset();
+      setStateDirect(null);
       submitText.reset();
       submitFile.reset();
     },

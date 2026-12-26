@@ -162,9 +162,16 @@ REST_FRAMEWORK = {
         "anon": "30/minute",
         "user": "60/minute",
         "auth": "10/minute",
+        # Refresh is anonymous by nature — without its own scope it fell under
+        # the 30/min anon rate, so a single stale session produced 429s that
+        # fed the client's retry loop.
+        "token_refresh": "60/minute",
         "plagiarism_check": "10/hour",
+        "ai_detect": "30/minute",
         "paraphrase": "20/hour",
         "grammar_check": "30/hour",
+        # Defense Assistant: heavy LLM call, few per user
+        "defense": "10/hour",
         "burst": "3/minute",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -364,6 +371,9 @@ LOGGING = {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": "verbose",
+            # INFO and up on the console: per-request DEBUG access lines stay
+            # in the file, so a chatty client can never flood the terminal.
+            "level": "INFO",
         },
         "json_console": {
             "class": "logging.StreamHandler",

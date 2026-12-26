@@ -9,7 +9,9 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirm = serializers.CharField(write_only=True, min_length=8)
     university = serializers.CharField(required=False, allow_blank=True)
-    role = serializers.CharField(required=False, default="student")
+    # ChoiceField: a plain CharField let clients store arbitrary role strings
+    # ("admin" etc.) that bypassed User.ROLE_CHOICES.
+    role = serializers.ChoiceField(choices=User.ROLE_CHOICES, required=False, default="student")
 
     class Meta:
         model = User
@@ -33,6 +35,9 @@ class UserSerializer(serializers.ModelSerializer):
     storage_used_mb = serializers.ReadOnlyField()
     storage_limit_mb = serializers.ReadOnlyField()
     can_scan = serializers.ReadOnlyField()
+    # Read-only no matter what: never mass-assignable via PATCH /auth/profile/,
+    # only computed from the server-side is_staff/is_superuser flags.
+    is_admin = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
@@ -40,10 +45,17 @@ class UserSerializer(serializers.ModelSerializer):
             "id", "email", "username", "university", "role",
             "is_premium", "storage_used", "storage_used_mb",
             "storage_limit", "storage_limit_mb", "scans_this_month",
-            "scans_limit", "can_scan", "email_verified",
+            "scans_limit", "can_scan", "email_verified", "is_admin",
         ]
         read_only_fields = [
-            "is_premium", "storage_used", "scans_this_month", "email_verified",
+            # ProfileView is a RetrieveUpdateAPIView on this serializer — every
+            # field left writable here was mass-assignable via
+            # PATCH /api/auth/profile/. Quota/role/email must never be
+            # self-service: scans_limit/storage_limit were a free quota
+            # bypass, and email changes require re-verification.
+            "id", "email", "role", "is_premium", "storage_used",
+            "storage_limit", "scans_this_month", "scans_limit",
+            "email_verified", "is_admin",
         ]
 
 

@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useWritingAnalysis, type WritingMetrics } from "@/hooks/useWritingAnalysis";
 import {
@@ -11,7 +11,8 @@ import {
   Lightbulb,
   Hash,
 } from "lucide-react";
-import { ScoreRing } from "@/ui";
+import { ScoreRing } from "@/components/ui";
+import { formatNumber, formatDecimal } from "@/utils";
 
 /* ─── animation variants ─────────────────────────────────────── */
 const fadeUp = {
@@ -73,7 +74,7 @@ export default function WritingAnalysis() {
       >
         {/* Header */}
         <div className="flex items-start gap-4 mb-6">
-          <div className="tool-icon-wrap bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(203,163,91,0.35)]">
+          <div className="tool-icon-wrap bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(125,101,68,0.35)]">
             <PenTool className="w-5 h-5 text-white" />
           </div>
           <div className="flex-1 min-w-0">
@@ -215,9 +216,9 @@ export default function WritingAnalysis() {
                 <p className="scene-label mb-3">Key Stats</p>
                 <div className="space-y-2.5">
                   {[
-                    { label: "Words", value: result.word_count.toLocaleString() },
-                    { label: "Sentences", value: result.sentence_count.toLocaleString() },
-                    { label: "Paragraphs", value: result.paragraph_count.toLocaleString() },
+                    { label: "Words", value: formatNumber(result.word_count) },
+                    { label: "Sentences", value: formatNumber(result.sentence_count) },
+                    { label: "Paragraphs", value: formatNumber(result.paragraph_count) },
                     { label: "Avg Words / Sentence", value: result.avg_words_per_sentence },
                   ].map((stat) => (
                     <div
@@ -321,12 +322,12 @@ export default function WritingAnalysis() {
                   },
                   {
                     label: "Vocabulary Richness",
-                    value: result.vocabulary_richness.toFixed(3),
+                    value: formatDecimal(result.vocabulary_richness, 3),
                     warn: false,
                   },
                   {
                     label: "Sentence Variety",
-                    value: result.sentence_variety.toFixed(3),
+                    value: formatDecimal(result.sentence_variety, 3),
                     warn: result.sentence_variety < 0.3,
                   },
                   {

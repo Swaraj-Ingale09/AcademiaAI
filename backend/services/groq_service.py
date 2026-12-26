@@ -1,18 +1,61 @@
+"""Shared Groq LLM client used by every AI feature (paraphrase, grammar,
+humanize, citations).
+
+Model catalogue — verified against the official Groq docs (Dec 2026). The
+models that used to be hardcoded here are all RETIRED and returned 400/404
+on every call, which silently killed the four LLM features:
+    * llama-3.3-70b-versatile — retired 2026-08-16
+    * llama3-70b-8192         — retired 2025-08-30
+    * qwen-qwq-32b            — retired 2025-07-14 (was in citation_service)
+
+Design notes:
+    * Models are env-overridable (GROQ_MODEL / GROQ_MODEL_FALLBACK) so a
+      retirement never requires a code change again.
+    * Groq free-tier quotas are PER ORGANISATION, while DRF throttles are
+      per user — one heavy user could burn the entire tier for everyone.
+      `_acquire_quota()` adds an org-level daily counter in Redis
+      (GROQ_DAILY_REQUEST_LIMIT, default 100, 0 = disabled) and fails OPEN:
+      a Redis outage must never take the AI features down.
+    * A total time budget (default 100s) keeps worst-case retries under the
+      frontend's 120s axios timeout.
+"""
+
 import os
 import requests
 import json
 import re
 import time
 import logging
+from datetime import datetime, timezone
 
 logger = logging.getLogger("apps")
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL = "llama-3.3-70b-versatile"  # Primary model — fast, high quality
-GROQ_MODEL_FALLBACK = "llama3-70b-8192"  # Fallback if primary is rate-limited
+
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"      # primary — reasoning-capable
+DEFAULT_GROQ_MODEL_FALLBACK = "qwen/qwen3.8-27b"  # fast non-reasoning fallback
 
 MAX_RETRIES = 3
 BASE_DELAY = 2
+REQUEST_TIMEOUT = 60          # seconds per HTTP call
+TOTAL_BUDGET_SECONDS = 100    # whole call incl. retries (frontend timeout: 120s)
+MAX_RETRY_AFTER = 30          # never sleep longer than this for a single 429
+
+# Reasoning models wrap answers in <think> ... </think> markers.
+# Built from chr() so the tag literals survive intact in source;
+# the pattern also removes ORPHANED open/close markers that a
+# paired-only regex would miss.
+_OPEN_THINK = chr(60) + "think" + chr(62)          # <think>
+_CLOSE_THINK = chr(60) + "/" + "think" + chr(62)   # </think>
+THINKING_TAG_RE = re.compile(
+    re.escape(_OPEN_THINK) + ".*?" + re.escape(_CLOSE_THINK)
+    + "|" + re.escape(_OPEN_THINK)
+    + "|" + re.escape(_CLOSE_THINK),
+    flags=re.DOTALL,
+)
+
+# A 400 body blaming a sampling parameter → drop it and retry the SAME model once.
+_UNSUPPORTED_PARAM_RE = re.compile(r"temperature|top_p|sampling", re.IGNORECASE)
 
 
 def _get_api_key() -> str:
@@ -20,22 +63,156 @@ def _get_api_key() -> str:
     return os.environ.get("GROQ_API_KEY", "")
 
 
+def _get_models() -> list:
+    """Primary → fallback model chain, overridable via env at call time."""
+    primary = os.environ.get("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL
+    fallback = (
+        os.environ.get("GROQ_MODEL_FALLBACK", "").strip()
+        or DEFAULT_GROQ_MODEL_FALLBACK
+    )
+    models = [primary]
+    if fallback and fallback != primary:
+        models.append(fallback)
+    return models
+
+
+def _daily_limit() -> int:
+    try:
+        return int(os.environ.get("GROQ_DAILY_REQUEST_LIMIT", "100"))
+    except (TypeError, ValueError):
+        return 100
+
+
+def _quota_key() -> str:
+    # UTC day so every server in the org rolls over at the same instant.
+    today = datetime.now(timezone.utc).date().isoformat()
+    return f"groq:quota:{today}"
+
+
+def _acquire_quota() -> tuple:
+    """Org-level daily request guard. Returns ``(allowed, message)``.
+
+    Fail-open by design: without REDIS_URL, with the limit disabled, or when
+    Redis errors, the request is allowed — only a working Redis counter can
+    ever deny, and denial is an explicit, user-readable error (never a 500).
+    """
+    limit = _daily_limit()
+    if limit <= 0:
+        return True, ""
+    redis_url = os.environ.get("REDIS_URL", "").strip()
+    if not redis_url:
+        return True, ""
+    try:
+        import redis
+
+        client = redis.from_url(redis_url, socket_connect_timeout=1)
+        key = _quota_key()
+        used = client.incr(key)
+        if used == 1:
+            # 48h TTL — rollover-proof even if a deploy pauses the counters.
+            client.expire(key, 48 * 3600)
+        if used > limit:
+            return (
+                False,
+                f"Daily AI request limit reached ({limit}/day). "
+                "Please try again after midnight UTC.",
+            )
+        return True, ""
+    except Exception as e:  # noqa: BLE001 — any failure must fail open
+        logger.warning(f"GROQ quota guard skipped (fail-open): {e}")
+        return True, ""
+
+
+def _budget_seconds() -> float:
+    try:
+        return float(os.environ.get("GROQ_TOTAL_BUDGET_SECONDS", TOTAL_BUDGET_SECONDS))
+    except (TypeError, ValueError):
+        return float(TOTAL_BUDGET_SECONDS)
+
+
+def _parse_retry_after(raw, fallback: float) -> float:
+    """Retry-After header → seconds; unparseable/negative → backoff fallback.
+
+    Deliberately NOT capped here: the caller first compares the raw wait
+    against the remaining budget (a limit longer than our budget means
+    "switch model now" instead of burning the budget waiting), then caps
+    the actual sleep at MAX_RETRY_AFTER.
+    """
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return fallback
+    return value if value >= 0 else fallback
+
+
+def _sleep(seconds: float, deadline: float) -> None:
+    """Sleep, but never past the overall deadline."""
+    remaining = deadline - time.monotonic()
+    if seconds > 0 and remaining > 0:
+        time.sleep(min(seconds, remaining))
+
+
+def _extract_content(data) -> str:
+    """Pull the answer out of a chat-completions payload.
+
+    Handles the shapes Groq actually returns: a plain string ``content``, a
+    list of content parts (OpenAI-style), or a reasoning model that spent its
+    whole token budget thinking (null/empty content) — the last one raises so
+    the caller falls back instead of returning an empty answer.
+    """
+    if not isinstance(data, dict):
+        raise ValueError("response root is not an object")
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise ValueError("response has no choices")
+    message = choices[0].get("message") if isinstance(choices[0], dict) else None
+    if not isinstance(message, dict):
+        raise ValueError("choice has no message")
+
+    content = message.get("content")
+    if isinstance(content, list):
+        content = "".join(
+            part.get("text", "") for part in content if isinstance(part, dict)
+        )
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("empty content (model spent its budget on reasoning)")
+
+    cleaned = THINKING_TAG_RE.sub("", content).strip()
+    if not cleaned:
+        raise ValueError("content contained only reasoning markers")
+    return cleaned
+
+
 def _call_groq(system_prompt: str, user_prompt: str, temperature: float = 0.7, max_tokens: int = 4096) -> dict:
-    """Make a call to the Groq API with retry logic and model fallback."""
+    """Make a call to the Groq API with retry logic and model fallback.
+
+    Returns ``{"success": True, "content", "duration_ms", "model"}`` or
+    ``{"success": False, "error", "content": ""}`` (+ ``quota_exceeded`` when
+    the org-level daily guard denied the request).
+    """
     api_key = _get_api_key()
     if not api_key:
         return {"success": False, "error": "GROQ_API_KEY not configured", "content": ""}
+
+    allowed, quota_msg = _acquire_quota()
+    if not allowed:
+        return {
+            "success": False,
+            "error": quota_msg,
+            "content": "",
+            "quota_exceeded": True,
+        }
 
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
 
+    models = _get_models()
+    deadline = time.monotonic() + _budget_seconds()
     last_error = None
-    # Try primary model first, fall back to secondary on persistent 429
-    models_to_try = [GROQ_MODEL, GROQ_MODEL_FALLBACK]
 
-    for model in models_to_try:
+    for model_index, model in enumerate(models):
         payload = {
             "model": model,
             "messages": [
@@ -45,46 +222,103 @@ def _call_groq(system_prompt: str, user_prompt: str, temperature: float = 0.7, m
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        dropped_sampling = False
+        attempt = 0
 
-        for attempt in range(MAX_RETRIES):
+        while attempt < MAX_RETRIES:
+            if time.monotonic() >= deadline:
+                last_error = "AI request exceeded its time budget"
+                break
+            attempt += 1
+
             try:
                 start = time.time()
-                response = requests.post(GROQ_API_URL, headers=headers, json=payload, timeout=90)
-
-                if response.status_code == 429:
-                    retry_after = int(response.headers.get("Retry-After", BASE_DELAY * (2 ** attempt)))
-                    logger.warning(f"Groq 429 on {model}, retry {attempt + 1}/{MAX_RETRIES} in {retry_after}s")
-                    if attempt == MAX_RETRIES - 1:
-                        break  # Try fallback model
-                    time.sleep(retry_after)
-                    continue
-
-                response.raise_for_status()
-                data = response.json()
-                duration_ms = int((time.time() - start) * 1000)
-
-                content = data["choices"][0]["message"]["content"]
-                content = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL).strip()
-
-                if model != GROQ_MODEL:
-                    logger.info(f"Used fallback model {model} successfully")
-
-                return {"success": True, "content": content, "duration_ms": duration_ms, "model": model}
-
+                response = requests.post(
+                    GROQ_API_URL, headers=headers, json=payload, timeout=REQUEST_TIMEOUT
+                )
             except requests.exceptions.Timeout:
                 last_error = "Request timed out"
-                if attempt < MAX_RETRIES - 1:
-                    time.sleep(BASE_DELAY * (2 ** attempt))
-                    continue
-                break
+                if attempt >= MAX_RETRIES:
+                    break
+                _sleep(BASE_DELAY * (2 ** (attempt - 1)), deadline)
+                continue
             except requests.exceptions.RequestException as e:
                 last_error = str(e)
-                if attempt < MAX_RETRIES - 1:
-                    time.sleep(BASE_DELAY * (2 ** attempt))
+                if attempt >= MAX_RETRIES:
+                    break
+                _sleep(BASE_DELAY * (2 ** (attempt - 1)), deadline)
+                continue
+
+            code = response.status_code
+            headers_dict = getattr(response, "headers", None) or {}
+            body = getattr(response, "text", "") or ""
+
+            if code == 429:
+                last_error = "Groq rate limited"
+                backoff = BASE_DELAY * (2 ** (attempt - 1))
+                retry_after = _parse_retry_after(headers_dict.get("Retry-After"), backoff)
+                remaining = deadline - time.monotonic()
+                # Rate limits are per-model: if we can't wait this one out
+                # inside the budget (or are out of attempts), move on.
+                if attempt >= MAX_RETRIES or retry_after > remaining:
+                    break
+                _sleep(retry_after, deadline)
+                continue
+
+            if code in (401, 403):
+                # Same key for every model — falling back would just repeat it.
+                return {
+                    "success": False,
+                    "error": f"Groq API key rejected ({code})",
+                    "content": "",
+                }
+
+            if 400 <= code < 500:
+                # 400s are model-specific (unknown model, unsupported param).
+                # If the body blames a sampling param, retry the SAME model
+                # once without it; otherwise switch to the fallback model.
+                if code == 400 and not dropped_sampling and _UNSUPPORTED_PARAM_RE.search(body):
+                    # Rebind instead of mutate: the dict already handed to
+                    # requests keeps its original shape (mocks/logging see
+                    # what was actually sent).
+                    payload = {
+                        k: v for k, v in payload.items()
+                        if k not in ("temperature", "top_p")
+                    }
+                    dropped_sampling = True
+                    attempt -= 1  # this corrective retry is free
                     continue
+                last_error = f"Groq error {code}: {body[:300]}"
                 break
-            except (KeyError, IndexError) as e:
-                return {"success": False, "error": f"Failed to parse response: {e}", "content": ""}
+
+            if code >= 500:
+                last_error = f"Groq server error {code}"
+                if attempt >= MAX_RETRIES:
+                    break
+                _sleep(BASE_DELAY * (2 ** (attempt - 1)), deadline)
+                continue
+
+            # 2xx — parse the payload
+            try:
+                data = response.json()
+            except ValueError:
+                last_error = "Malformed JSON from Groq"
+                break  # garbage from this model → try the next one
+            try:
+                content = _extract_content(data)
+            except (KeyError, IndexError, TypeError, ValueError) as e:
+                last_error = f"Failed to parse response: {e}"
+                break
+
+            duration_ms = int((time.time() - start) * 1000)
+            if model_index > 0:
+                logger.info(f"Used fallback model {model} successfully")
+            return {
+                "success": True,
+                "content": content,
+                "duration_ms": duration_ms,
+                "model": model,
+            }
 
     return {"success": False, "error": last_error or "All models exhausted", "content": ""}
 
@@ -197,11 +431,64 @@ def rewrite_text(text: str, mode: str = "standard", options: dict = None) -> dic
             "duration_ms": result["duration_ms"],
         }
     else:
-        return {"success": False, "error": result.get("error", "Rewriting failed"), "rewritten_text": ""}
+        failure = {
+            "success": False,
+            "error": result.get("error", "Rewriting failed"),
+            "rewritten_text": "",
+        }
+        if result.get("quota_exceeded"):
+            failure["quota_exceeded"] = True
+        return failure
+
+
+def grammar_engine() -> str:
+    """Resolved grammar engine (env ``GRAMMAR_ENGINE``, default ``hybrid``)."""
+    value = str(os.environ.get("GRAMMAR_ENGINE", "hybrid")).strip().lower()
+    return value if value in ("hybrid", "languagetool", "llm") else "hybrid"
 
 
 def check_grammar(text: str, mode: str = "standard") -> dict:
-    """Check grammar with mode-specific behavior."""
+    """Check grammar, routed by ``GRAMMAR_ENGINE`` (default ``hybrid``):
+
+    hybrid       → LanguageTool first (free, deterministic, ~200ms),
+                   LLM fallback when LT is down/rate-limited/misconfigured
+    languagetool → LanguageTool only; its failure IS the response
+    llm          → Groq only (the pre-audit behaviour)
+
+    Both paths return the identical contract, so views and the frontend
+    cannot tell which engine ran.
+    """
+    engine = grammar_engine()
+
+    if engine in ("hybrid", "languagetool"):
+        try:
+            from services import languagetool
+            lt = languagetool.check(text, mode=mode)
+        except Exception as e:  # noqa: BLE001 — engine must never crash a view
+            lt = {"success": False, "error": f"LanguageTool failed: {str(e)[:200]}"}
+
+        if lt.get("success"):
+            return {**lt, "engine": "languagetool"}
+
+        if engine == "languagetool":
+            return {
+                "success": False,
+                "error": lt.get("error", "LanguageTool unavailable"),
+                "issues": [],
+                "score": 0,
+                "issue_count": 0,
+                "engine": "languagetool",
+            }
+        logger.info(
+            f"LanguageTool unavailable ({lt.get('error')}); "
+            "grammar check falling back to LLM"
+        )
+
+    return _llm_check(text, mode)
+
+
+def _llm_check(text: str, mode: str = "standard") -> dict:
+    """LLM grammar path (the pre-audit behaviour) — hybrid's fallback."""
     mode_prompts = {
         "basic": "Check for common grammar errors, spelling mistakes, and punctuation issues.",
         "standard": "Check for grammar errors, spelling mistakes, punctuation issues, and style improvements.",
@@ -232,20 +519,72 @@ def check_grammar(text: str, mode: str = "standard") -> dict:
             end = content.rindex("}") + 1
             json_str = content[start:end]
             parsed = json.loads(json_str)
-        except (ValueError, json.JSONDecodeError):
-            parsed = {"issues": [], "score": 85, "corrected_text": text}
+            if not isinstance(parsed, dict):
+                raise ValueError("JSON root is not an object")
+        except (ValueError, json.JSONDecodeError) as e:
+            # Never fabricate a passing score when the model's response is
+            # unusable — report the failure so the caller can show it.
+            return {
+                "success": False,
+                "error": "The grammar model returned an unreadable response. Please retry.",
+                "detail": str(e)[:200],
+                "issues": [],
+                "score": 0,
+                "issue_count": 0,
+                "duration_ms": result["duration_ms"],
+            }
 
-        issues = parsed.get("issues", [])
+        issues = parsed.get("issues") or []
+        if not isinstance(issues, list):
+            issues = []
+
+        # Validate each issue: positions must be ints inside the text bounds.
+        text_len = len(text)
+        validated = []
+        for issue in issues:
+            if not isinstance(issue, dict):
+                continue
+            try:
+                ps = int(issue.get("position_start", 0))
+                pe = int(issue.get("position_end", 0))
+            except (TypeError, ValueError):
+                ps, pe = 0, 0
+            if ps < 0 or pe < 0 or ps > text_len or pe > text_len or pe < ps:
+                ps, pe = 0, 0
+            issue["position_start"] = ps
+            issue["position_end"] = pe
+            issue.setdefault("type", "grammar")
+            issue.setdefault("severity", "medium")
+            validated.append(issue)
+
+        try:
+            raw_score = float(parsed.get("score", 0))
+        except (TypeError, ValueError):
+            raw_score = 0.0
+        score = max(0.0, min(100.0, raw_score))
+
+        corrected = parsed.get("corrected_text")
+        if not isinstance(corrected, str) or not corrected.strip():
+            corrected = text
+
         return {
             "success": True,
-            "issues": issues,
-            "score": parsed.get("score", 85),
-            "corrected_text": parsed.get("corrected_text", text),
-            "issue_count": len(issues),
+            "issues": validated,
+            "score": score,
+            "corrected_text": corrected,
+            "issue_count": len(validated),
             "duration_ms": result["duration_ms"],
         }
     else:
-        return {"success": False, "error": result.get("error", "Grammar check failed"), "issues": [], "score": 0}
+        failure = {
+            "success": False,
+            "error": result.get("error", "Grammar check failed"),
+            "issues": [],
+            "score": 0,
+        }
+        if result.get("quota_exceeded"):
+            failure["quota_exceeded"] = True
+        return failure
 
 
 def humanize_text(text: str, mode: str = "standard") -> dict:
@@ -288,4 +627,11 @@ def humanize_text(text: str, mode: str = "standard") -> dict:
             "duration_ms": result["duration_ms"],
         }
     else:
-        return {"success": False, "error": result.get("error", "Humanization failed"), "humanized_text": ""}
+        failure = {
+            "success": False,
+            "error": result.get("error", "Humanization failed"),
+            "humanized_text": "",
+        }
+        if result.get("quota_exceeded"):
+            failure["quota_exceeded"] = True
+        return failure

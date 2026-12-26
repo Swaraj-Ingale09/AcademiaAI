@@ -15,6 +15,10 @@ class AuditLog(models.Model):
         ("email_verify", "Email Verify"),
         ("file_upload", "File Upload"),
         ("document_create", "Document Create"),
+        # Stateless feature (no history table) — the audit row is the only
+        # record of usage, and it also carries IP/user-agent for the admin
+        # console's activity stream.
+        ("ai_detect", "AI Detect"),
     ]
 
     user = models.ForeignKey(
@@ -74,6 +78,8 @@ def log_action(user, action, resource_type="", resource_id=None, request=None, d
 
 
 def cleanup_old_logs():
-    cutoff = timezone.now() - timezone.timedelta(days=90)
+    # timezone.timedelta does not exist (AttributeError) — use datetime's.
+    from datetime import timedelta
+    cutoff = timezone.now() - timedelta(days=90)
     deleted, _ = AuditLog.objects.filter(created_at__lt=cutoff).delete()
     return deleted

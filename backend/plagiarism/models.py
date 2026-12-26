@@ -7,6 +7,7 @@ class PlagiarismScan(models.Model):
         ("pending", "Pending"),
         ("processing", "Processing"),
         ("completed", "Completed"),
+        ("degraded", "Degraded"),
         ("failed", "Failed"),
     ]
 
@@ -42,6 +43,7 @@ class PlagiarismMatch(models.Model):
         ("exact", "Exact Match"),
         ("paraphrased", "Paraphrased"),
         ("structural", "Structural Match"),
+        ("partial", "Partial Match"),
         ("ai", "AI Generated"),
     ]
 

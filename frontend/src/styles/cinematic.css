@@ -1,0 +1,558 @@
+/* ═══════════════════════════════════════════════════════════════
+   ACADEMIAAI — "LIVING MANUSCRIPT" DESIGN LANGUAGE
+   Futuristic-archive: midnight ink ↔ warm parchment, luminous
+   azure, scholar gold seals, ink-blot organics, folio markers.
+   Motion: lens focus-pull (blur→sharp) + instrument settle.
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Scene palette — midnight ink (default) */
+  --c-bg:        #0b0e18;
+  --c-surface:   #121629;
+  --c-surface-hi:#1a1f35;
+  --c-ink:       #f2ede2;  /* parchment-white text */
+  --c-muted:     #9aa2bc;
+  --c-border:    #2a3048;
+  --c-accent:    #3d7bff;  /* luminous azure */
+  --c-gold:      #f2b33d;  /* scholar gold seal */
+  --c-hot:       #e65252;
+  --c-clay:      #c97b5a;  /* ink-blot warmth */
+
+  /* Motion system */
+  --ease-cine: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-punch: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --section-y: clamp(5rem, 10vw, 10rem);
+
+  color-scheme: dark;
+}
+
+html.light {
+  /* Scene palette — ivory (light theme) */
+  --c-bg:        #f3efe8;  /* ivory — page background */
+  --c-surface:   #ffffff;  /* surface — sheets & panels */
+  --c-surface-hi:#ffffff;
+  --c-ink:       #161616;  /* text — primary */
+  --c-muted:     #6a665f;  /* muted — secondary text */
+  --c-border:    #d9d4ca;  /* hairline — borders */
+  --c-accent:    #7d6544;  /* champagne — accents */
+  --c-gold:      #7d6544;  /* champagne — verified marks */
+  --c-hot:       #8e4a4a;  /* rosewood — errors */
+  --c-clay:      #b06a49;
+
+  color-scheme: light;
+}
+
+/* ───────────────────────────────────────────────
+   TYPOGRAPHY — display scale
+   ─────────────────────────────────────────────── */
+.display-xl { font-size: clamp(2.75rem, 7vw, 6.5rem); }
+.display-lg { font-size: clamp(2rem, 4.5vw, 3.75rem); }
+.display-md { font-size: clamp(1.5rem, 3vw, 2.25rem); }
+.display {
+  font-family: "Bricolage Grotesque", "Inter Tight", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+.display-800 { font-weight: 800; letter-spacing: -0.04em; }
+
+/* Gradient ink — azure→gold sweep for key words */
+.grad-text {
+  background: linear-gradient(100deg, var(--c-accent) 0%, var(--c-gold) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Type halo — keeps headlines readable over scenes */
+.hero-title {
+  text-shadow: 0 0 28px var(--c-bg), 0 0 56px var(--c-bg), 0 2px 8px var(--c-bg);
+}
+
+/* ───────────────────────────────────────────────
+   GLASS — 3 depths, diagonal sheen border (135°)
+   ─────────────────────────────────────────────── */
+/* `:where()` contributes ZERO specificity, so a Tailwind positioning utility
+   on the same element still wins. Without it this rule (loaded after
+   index.css, same specificity, later in source order) beat `.absolute` and
+   turned the hero HUD — `glass-surface absolute right-6 top-24` — into a
+   `position: relative; left: -24px` full-width bar that clipped its own text
+   and collided with the nav. Still anchors the ::before sheen below. */
+:where(.glass-veil, .glass-surface, .glass-float) {
+  position: relative;
+}
+
+/* Frosted look WITHOUT backdrop-filter: re-blurring an animated backdrop
+   (aurora, WebGL, scroll) is the #1 source of scroll jank. Near-opaque
+   color-mix reads identically on solid sections and costs nothing. */
+.glass-veil {
+  background: color-mix(in oklab, var(--c-surface) 94%, transparent);
+}
+
+.glass-surface {
+  background: color-mix(in oklab, var(--c-surface) 95%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+}
+
+.glass-float {
+  background: color-mix(in oklab, var(--c-surface-hi) 96%, transparent);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.05), 0 24px 64px rgb(0 0 0 / 0.12);
+}
+
+/* Diagonal sheen border — azure corner light, gold counter-glint */
+.glass-veil::before,
+.glass-surface::before,
+.glass-float::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--c-accent) 45%, transparent) 0%,
+    color-mix(in oklab, var(--c-ink) 6%, transparent) 38%,
+    transparent 65%,
+    color-mix(in oklab, var(--c-gold) 28%, transparent) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ───────────────────────────────────────────────
+   BLUEPRINT DOT-MATRIX — fixed overlay, mounted once
+   ─────────────────────────────────────────────── */
+.dotfield {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: radial-gradient(var(--c-muted) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+}
+
+/* ───────────────────────────────────────────────
+   GRADIENT RULE — azure→gold thread (two-stop)
+   ─────────────────────────────────────────────── */
+.grad-rule {
+  background: linear-gradient(90deg, var(--c-accent), var(--c-gold));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--c-accent) 35%, transparent);
+}
+.grad-rule-v {
+  background: linear-gradient(180deg, var(--c-accent), var(--c-gold));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--c-accent) 35%, transparent);
+}
+.gold-dot {
+  background: var(--c-gold);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--c-gold) 60%, transparent);
+}
+
+/* Measurement ruler — dashed ticks with gold notch */
+.rule-ticks {
+  height: 10px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--c-border) 0 1px,
+    transparent 1px 16px
+  );
+  -webkit-mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+/* ───────────────────────────────────────────────
+   FOLIO MARKERS — circled section numbers (§)
+   ─────────────────────────────────────────────── */
+.folio-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--c-border);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--c-gold);
+  background: color-mix(in oklab, var(--c-surface) 70%, transparent);
+}
+
+/* ───────────────────────────────────────────────
+   KINETIC TYPE — ghost echo + giant chapter words
+   ─────────────────────────────────────────────── */
+/* Offset so the outline copy reads as a deliberate depth echo rather than a
+   mis-registered duplicate of the headline's last line. */
+.echo {
+  position: absolute;
+  left: -34px;
+  right: auto;
+  bottom: -20px;
+  z-index: -1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--c-ink) 26%, transparent);
+  opacity: 0.6;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.giant-line {
+  font-family: "Bricolage Grotesque", "Inter Tight", system-ui, sans-serif;
+  font-size: clamp(5rem, 16vw, 15rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.92;
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--c-ink) 24%, transparent);
+  user-select: none;
+  white-space: nowrap;
+}
+.giant-line.is-solid { color: var(--c-ink); -webkit-text-stroke: 0; }
+/* Each Act-2 beat takes one of the palette's three chapter accents, so the
+   sweep reads as a deliberate cool→warm sequence (azure → gold → clay)
+   rather than three identical grey outlines. */
+.giant-line.is-accent { -webkit-text-stroke-color: color-mix(in oklab, var(--c-accent) 55%, transparent); }
+.giant-line.is-gold   { -webkit-text-stroke-color: color-mix(in oklab, var(--c-gold) 55%, transparent); }
+.giant-line.is-clay   { -webkit-text-stroke-color: color-mix(in oklab, var(--c-clay) 55%, transparent); }
+/* The echo copy stays neutral and quieter, so the tone reads as the word's
+   own colour with a soft offset shadow behind it. */
+.giant-line.is-ghost { opacity: 0.55; }
+
+/* ───────────────────────────────────────────────
+   INK BLOTS — morphing organic shapes (paper curls)
+   Transform-based (rotate + breathe), NOT border-radius:
+   border-radius animation repaints the blot + its large
+   box-shadow every frame; transforms are composited on
+   the GPU and cost ~nothing.
+   ─────────────────────────────────────────────── */
+@keyframes blob-morph {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  33%      { transform: rotate(6deg) scale(1.06); }
+  66%      { transform: rotate(-5deg) scale(0.95); }
+}
+/* Base radius so the shape is organic even before the first animation
+   frame, and — critically — when `prefers-reduced-motion` sets
+   `animation: none`, which previously left a hard-edged rectangle.
+   `.blot-slow` is a standalone class in the JSX (never paired with
+   `.blot`), so it needs the full declaration, not just a duration. */
+.blot,
+.blot-slow {
+  border-radius: 58% 42% 55% 45% / 52% 48% 52% 48%;
+  animation: blob-morph 16s ease-in-out infinite;
+}
+.blot-slow { animation-duration: 26s; }
+
+/* ───────────────────────────────────────────────
+   AURORA MESH — slow-drifting atmosphere
+   Transform drift instead of background-position:
+   animating background-position repaints the whole
+   (often full-screen) gradient mesh every frame.
+   ─────────────────────────────────────────────── */
+@keyframes aurora-shift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(-2%, -1.5%, 0) scale(1.05); }
+}
+.aurora {
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 30%, color-mix(in oklab, var(--c-accent) 16%, transparent), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 80% 60%, color-mix(in oklab, var(--c-gold) 11%, transparent), transparent 65%),
+    radial-gradient(ellipse 45% 40% at 50% 95%, color-mix(in oklab, var(--c-clay) 9%, transparent), transparent 65%);
+  background-size: 200% 200%, 200% 200%, 200% 200%;
+  animation: aurora-shift 26s ease-in-out infinite;
+}
+
+/* Deferred WebGL scene — fades in once its chunk has loaded. Short by
+   design: the scene now mounts behind the preloader veil, so this only has
+   to soften the last step, not bridge a visible gap. */
+.scene-fade { animation: scene-fade 0.45s var(--ease-cine) both; }
+@keyframes scene-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ───────────────────────────────────────────────
+   AMBIENT MOTION — drift, pulse, caret
+   ─────────────────────────────────────────────── */
+@keyframes drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(3vw, -4vh, 0) scale(1.06); }
+  66%      { transform: translate3d(-2vw, 3vh, 0) scale(0.97); }
+}
+.drift { animation: drift 9s ease-in-out infinite; }
+.drift-slow { animation: drift 16s ease-in-out infinite; }
+
+/* The halo is a scaled pseudo-element, not an animated box-shadow: a
+   box-shadow keyframe repaints every one of the five status dots on every
+   frame, where transform/opacity stay compositor-side. scale(3) reproduces
+   the old `0 0 0 8px` spread on an 8px dot. */
+@keyframes status-pulse {
+  0%   { transform: scale(1); opacity: 0.55; }
+  70%  { transform: scale(3); opacity: 0; }
+  100% { transform: scale(3); opacity: 0; }
+}
+.status-pulse {
+  position: relative;
+  width: 8px; height: 8px; border-radius: 999px;
+  background: var(--c-gold);
+}
+.status-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--c-gold);
+  animation: status-pulse 2.2s ease-out infinite;
+}
+
+@keyframes caret-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+.caret::after {
+  content: "▍";
+  color: var(--c-accent);
+  animation: caret-blink 1s steps(1) infinite;
+  margin-left: 1px;
+}
+
+/* Scroll cue — 1px line with travelling azure→gold segment */
+@keyframes scroll-cue {
+  from { transform: translateY(-100%); }
+  to   { transform: translateY(260%); }
+}
+.scroll-cue-seg { animation: scroll-cue 2.2s var(--ease-cine) infinite; }
+
+/* ───────────────────────────────────────────────
+   LENS FOCUS-PULL — signature entrance (blur→sharp)
+   ─────────────────────────────────────────────── */
+@keyframes lens-in {
+  from { opacity: 0; filter: blur(14px); transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+}
+.lens-in {
+  animation: lens-in 0.9s var(--ease-cine) both;
+}
+
+/* ───────────────────────────────────────────────
+   MASKED LINE RISE — kinetic headline entrance
+   ─────────────────────────────────────────────── */
+.rise-line { display: block; overflow: hidden; }
+.rise-line > .rise-inner {
+  display: block;
+  transform: translateY(110%);
+  animation: rise-in 0.9s var(--ease-cine) forwards;
+}
+@keyframes rise-in { to { transform: translateY(0); } }
+
+.rise-inner {
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+/* ───────────────────────────────────────────────
+   CARD GLARE — azure→gold hover sweep
+   ─────────────────────────────────────────────── */
+.glare {
+  position: relative;
+  overflow: hidden;
+}
+.glare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 30%,
+    color-mix(in oklab, var(--c-accent) 18%, transparent) 46%,
+    color-mix(in oklab, var(--c-gold) 20%, transparent) 54%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.7s var(--ease-cine);
+  pointer-events: none;
+}
+.glare:hover::after { transform: translateX(120%); }
+
+/* ───────────────────────────────────────────────
+   PILLS — chapter CTAs (video-style, our colors)
+   ─────────────────────────────────────────────── */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  padding: 0.8rem 1.6rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: linear-gradient(135deg, var(--c-accent) 0%, color-mix(in oklab, var(--c-accent) 75%, #1b3fa8) 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 30px color-mix(in oklab, var(--c-accent) 32%, transparent);
+  transition: transform 0.4s var(--ease-cine), box-shadow 0.4s var(--ease-cine);
+}
+/* Touch-safe: lift only on real hover devices (no sticky hover on tap) */
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 40px color-mix(in oklab, var(--c-accent) 48%, transparent);
+  }
+}
+.pill-solid-gold {
+  background: linear-gradient(135deg, var(--c-gold), color-mix(in oklab, var(--c-gold) 70%, #a86a00));
+  color: #17120a;
+  box-shadow: 0 10px 30px color-mix(in oklab, var(--c-gold) 30%, transparent);
+}
+.pill-ghost {
+  background: transparent;
+  color: var(--c-ink);
+  border: 1px solid var(--c-border);
+  box-shadow: none;
+}
+.pill-ghost:hover {
+  border-color: var(--c-accent);
+  box-shadow: 0 10px 30px color-mix(in oklab, var(--c-accent) 18%, transparent);
+}
+
+/* ───────────────────────────────────────────────
+   PRECISION CURSOR — crosshair + trailing ring
+   ─────────────────────────────────────────────── */
+.cursor-cross,
+.cursor-ring {
+  position: fixed;
+  top: 0; left: 0;
+  z-index: 90;
+  pointer-events: none;
+  border-radius: 999px;
+  will-change: transform;
+  /* Parked off-screen until the first pointermove — otherwise both shapes
+     render at the viewport origin on every page load. */
+  transform: translate3d(-100px, -100px, 0);
+}
+.cursor-cross {
+  width: 14px; height: 14px;
+  margin: -7px 0 0 -7px;
+  background:
+    linear-gradient(var(--c-accent), var(--c-accent)) center / 100% 1.5px no-repeat,
+    linear-gradient(var(--c-accent), var(--c-accent)) center / 1.5px 100% no-repeat;
+}
+.cursor-ring {
+  width: 30px; height: 30px;
+  margin: -15px 0 0 -15px;
+  border: 1px solid color-mix(in oklab, var(--c-accent) 70%, transparent);
+  transition: width 0.3s var(--ease-cine), height 0.3s var(--ease-cine),
+              margin 0.3s var(--ease-cine), border-color 0.3s var(--ease-cine);
+}
+.cursor-ring.is-active {
+  width: 48px; height: 48px;
+  margin: -24px 0 0 -24px;
+  border-color: var(--c-gold);
+}
+@media (hover: none), (pointer: coarse) {
+  .cursor-cross, .cursor-ring { display: none; }
+}
+
+/* ───────────────────────────────────────────────
+   SECTION FURNITURE
+   ─────────────────────────────────────────────── */
+.section-label-mono,
+.scene-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--c-muted);
+  text-transform: lowercase;
+}
+.scene-label b { color: var(--c-gold); font-weight: 500; }
+
+.hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-border) 20%, var(--c-border) 80%, transparent);
+}
+
+/* ───────────────────────────────────────────────
+   CHAPTERS — forced ink ↔ parchment rhythm
+   (independent of the global theme toggle)
+   ─────────────────────────────────────────────── */
+/* `.ink-tokens` is the palette half only — no background — so fixed chrome
+   that floats over an ink chapter (the nav at scroll-top, over the hero)
+   can adopt the chapter palette without painting over it. `.ink-chapter`
+   is the same palette plus the chapter's own surface. */
+.ink-tokens,
+.ink-chapter {
+  --c-bg:        #0b0e18;
+  --c-surface:   #121629;
+  --c-surface-hi:#1a1f35;
+  --c-ink:       #f2ede2;
+  --c-muted:     #9aa2bc;
+  --c-border:    #2a3048;
+  --c-accent:    #3d7bff;
+  --c-gold:      #f2b33d;
+  --c-hot:       #e65252;
+  --c-clay:      #c97b5a;
+}
+.ink-chapter {
+  background: var(--c-bg);
+  color: var(--c-ink);
+  color-scheme: dark;
+}
+
+.parchment {
+  --c-bg:        #f3efe8;  /* ivory */
+  --c-surface:   #ffffff;  /* surface */
+  --c-surface-hi:#ffffff;
+  --c-ink:       #161616;  /* text */
+  --c-muted:     #6a665f;  /* muted */
+  --c-border:    #d9d4ca;  /* hairline */
+  --c-accent:    #7d6544;  /* champagne */
+  --c-gold:      #7d6544;  /* champagne — verified marks */
+  --c-hot:       #8e4a4a;  /* rosewood */
+  --c-clay:      #b06a49;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  color-scheme: light;
+  position: relative;
+}
+.parchment::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.05'/%3E%3C/svg%3E");
+}
+.parchment .scene-label,
+.parchment .section-label-mono { color: #6a665f; }
+.parchment .scene-label b { color: #7d6544; }
+
+/* Light theme — champagne pill ramps (white text per on-highlight token) */
+html.light .pill,
+.parchment .pill {
+  background: linear-gradient(135deg, var(--c-accent) 0%, color-mix(in oklab, var(--c-accent) 75%, #2a2118) 100%);
+}
+html.light .pill-solid-gold,
+.parchment .pill-solid-gold {
+  background: linear-gradient(135deg, var(--c-gold), color-mix(in oklab, var(--c-gold) 70%, #3a3020));
+  color: #ffffff;
+}
+
+/* ───────────────────────────────────────────────
+   REDUCED MOTION — kill switch at every layer
+   ─────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .dotfield { display: none; }
+  .aurora, .drift, .drift-slow, .status-pulse, .blot, .blot-slow,
+  .scroll-cue-seg, .caret::after { animation: none !important; }
+  .rise-line > .rise-inner { animation: none; transform: none; }
+  .lens-in { animation: none; opacity: 1; filter: none; transform: none; }
+  .glare::after { display: none; }
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -18,6 +18,15 @@ from core.permissions import IsEmailVerified
 
 logger = logging.getLogger("apps")
 
+# The checkers in StandardsCheckView only exist for these nine styles —
+# anything else silently fell through to the IEEE checker.
+ALLOWED_STANDARDS = {
+    "ieee", "apa", "mla", "chicago", "harvard",
+    "vancouver", "nature", "elsevier", "springer",
+}
+MAX_STANDARDS_PER_REQUEST = 10
+MAX_TEXT_LENGTH = 500_000  # same ceiling as the scan endpoint
+
 
 class DocumentListCreateView(generics.ListCreateAPIView):
     serializer_class = DocumentSerializer
@@ -57,21 +66,57 @@ class StandardsCheckView(APIView):
         # Handle comma-separated string: "apa,ieee" -> ["apa", "ieee"]
         if isinstance(standards, str):
             standards = [s.strip() for s in standards.split(",") if s.strip()]
+        elif isinstance(standards, (list, tuple)):
+            # Hostile payloads (dict/int/None elements) used to reach the
+            # checkers below and 500.
+            standards = [s.strip() for s in standards if isinstance(s, str) and s.strip()]
+        else:
+            standards = []
 
         if not standards:
             return Response({"error": "At least one standard is required"}, status=status.HTTP_400_BAD_REQUEST)
+        if len(standards) > MAX_STANDARDS_PER_REQUEST:
+            return Response(
+                {"error": f"At most {MAX_STANDARDS_PER_REQUEST} standards per request"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        standards = [s.lower() for s in standards]
+        unknown = sorted({s for s in standards if s not in ALLOWED_STANDARDS})
+        if unknown:
+            return Response(
+                {"error": f"Unknown standard(s): {', '.join(unknown)}. "
+                          f"Supported: {', '.join(sorted(ALLOWED_STANDARDS))}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        if document_id:
+        if document_id is not None and document_id != "":
+            # Non-integer ids (strings/lists) used to raise ValueError → 500.
+            try:
+                document_id = int(document_id)
+            except (TypeError, ValueError):
+                return Response({"error": "document_id must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
             try:
                 document = Document.objects.get(id=document_id, user=request.user)
-                content = document.content
-                text = content.get("text", "")
+                # Keep the FULL content dict (title/abstract/references/sections)
+                # so the structural checkers below actually have data to inspect.
+                content = document.content if isinstance(document.content, dict) else {}
+                text = content.get("text", "") or ""
             except Document.DoesNotExist:
                 return Response({"error": "Document not found"}, status=status.HTTP_404_NOT_FOUND)
         elif not text:
             return Response({"error": "Either document_id or text is required"}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            # Raw-text submission: only the body is knowable, so build a minimal
+            # content dict instead of discarding a loaded document's metadata.
+            content = {"text": text}
 
-        content = {"text": text}
+        if not isinstance(text, str):
+            return Response({"error": "text must be a string"}, status=status.HTTP_400_BAD_REQUEST)
+        if len(text) > MAX_TEXT_LENGTH:
+            return Response(
+                {"error": f"Text too long. Maximum is {MAX_TEXT_LENGTH:,} characters."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         results = []
         for standard in standards:
             issues = self._check_format(text, standard, content)
@@ -157,10 +202,21 @@ class StandardsCheckView(APIView):
         if "Works Cited" not in text and "WORKS CITED" not in text.upper():
             issues.append({"type": "references", "line": -1, "message": "MLA requires 'Works Cited' section", "suggestion": "Add 'Works Cited' as final section"})
 
-        paragraphs = text.split("\n\n")
-        for i, para in enumerate(paragraphs):
-            if para.strip() and not para.startswith("    ") and i > 0:
-                issues.append({"type": "formatting", "line": i + 1, "message": "MLA paragraphs should be indented", "suggestion": "Indent first line by 0.5 inch"})
+        # Indentation can only be judged when the submission actually carries
+        # indentation. Flagging every unindented plain-text paragraph would be a
+        # guaranteed false positive.
+        paragraphs = [p for p in text.split("\n\n") if p.strip()]
+        indented = [p for p in paragraphs if p.startswith("    ") or p.startswith("\t")]
+        if indented and len(indented) < len(paragraphs) - 1:
+            for i, para in enumerate(paragraphs):
+                if i == 0 or para.startswith("    ") or para.startswith("\t"):
+                    continue
+                issues.append({
+                    "type": "formatting",
+                    "line": i + 1,
+                    "message": "MLA paragraphs should be indented",
+                    "suggestion": "Indent first line by 0.5 inch",
+                })
         return issues
 
     def _check_chicago(self, text, content):
@@ -294,6 +350,17 @@ class CitationCreateView(APIView):
         data = serializer.validated_data
         style = data.get("citation_style", "apa")
         doi = data.get("doi", "")
+
+        # Ownership check before any work: document_id is client-supplied, and
+        # creating a citation against someone else's document (or a nonexistent
+        # id → IntegrityError 500) must not be possible.
+        document_id = data.get("document_id")
+        if document_id is not None:
+            if not Document.objects.filter(id=document_id, user=request.user).exists():
+                return Response(
+                    {"error": "Document not found"},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
 
         # Auto-fetch metadata from CrossRef if DOI provided but title missing
         if doi and not data.get("title"):

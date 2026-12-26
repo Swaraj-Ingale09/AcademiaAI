@@ -41,6 +41,17 @@ class User(AbstractUser):
         return self.email
 
     @property
+    def is_admin(self):
+        """Staff or superuser — the gate for the admin console.
+
+        Exposed on the profile serializer so the frontend can route
+        /dashboard to the system-monitoring view. Server-side enforcement
+        lives on the admin-only endpoints themselves (IsAdminUser); this
+        flag only decides what to *show*.
+        """
+        return bool(self.is_staff or self.is_superuser)
+
+    @property
     def storage_used_mb(self):
         return round(self.storage_used / (1024 * 1024), 2)
 

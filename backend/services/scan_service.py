@@ -15,38 +15,60 @@ class PlagiarismCheckService:
         self.engine = PlagiarismEngine()
         self.ai_detector = AIDetector()
 
-    def run_scan(self, text: str, user, document_name: str = "Untitled") -> PlagiarismScan:
-        """Execute a full plagiarism and AI detection scan."""
-        word_count = len(text.split())
-        sentence_count = len(re.split(r'[.!?]+', text))
+    def run_scan(self, scan: PlagiarismScan, text: str, user) -> PlagiarismScan:
+        """Execute a full plagiarism and AI detection scan on an EXISTING scan row.
 
-        scan = PlagiarismScan.objects.create(
-            user=user,
-            document_name=document_name,
-            original_text=text,
-            word_count=word_count,
-            sentence_count=sentence_count,
-            status="processing",
-        )
+        The scan row is created once by the API view (which owns quota
+        accounting). This method only updates it — never creates a second row
+        and never re-increments the user's scan quota.
+        """
+        word_count = len(text.split())
+        sentence_count = len([s for s in re.split(r"[.!?]+", text) if s.strip()])
+
+        scan.word_count = word_count
+        scan.sentence_count = sentence_count
+        scan.status = "processing"
+        scan.save(update_fields=["word_count", "sentence_count", "status"])
 
         # Run plagiarism detection (can fail independently)
-        plagiarism_result = {"overall_score": 0.0, "matches": [], "sources_searched": 0, "scan_duration_ms": 0}
+        plagiarism_error = None
+        plagiarism_result = {
+            "overall_score": 0.0,
+            "matches": [],
+            "sources_searched": 0,
+            "scan_duration_ms": 0,
+        }
         try:
             plagiarism_result = self.engine.scan(text, user)
-            logger.info(f"Plagiarism scan done: score={plagiarism_result['overall_score']}, matches={len(plagiarism_result.get('matches', []))}")
+            logger.info(
+                f"Plagiarism scan done: score={plagiarism_result['overall_score']}, "
+                f"matches={len(plagiarism_result.get('matches', []))}"
+            )
         except Exception as e:
+            plagiarism_error = str(e)[:300]
             logger.error(f"Plagiarism engine failed (continuing with AI detection): {e}")
 
         # Run AI detection (always works, no external API)
-        ai_result = {"overall_score": 0.0, "confidence": 0.0, "paragraph_scores": [], "sentence_scores": [], "metrics": {}}
+        ai_error = None
+        ai_result = {
+            "overall_score": 0.0,
+            "confidence": 0.0,
+            "paragraph_scores": [],
+            "sentence_scores": [],
+            "metrics": {},
+        }
         try:
             ai_result = self.ai_detector.detect(text)
             logger.info(f"AI detection done: score={ai_result['overall_score']}")
         except Exception as e:
+            ai_error = str(e)[:300]
             logger.error(f"AI detector failed: {e}")
 
         # Save results
         with transaction.atomic():
+            # Clear any stale matches from a retry before writing fresh ones.
+            scan.matches.all().delete()
+
             matches_to_create = []
             for match_data in plagiarism_result.get("matches", []):
                 matches_to_create.append(PlagiarismMatch(
@@ -65,6 +87,8 @@ class PlagiarismCheckService:
             if matches_to_create:
                 PlagiarismMatch.objects.bulk_create(matches_to_create)
 
+            # AIScanResult is one-to-one with scan; retry-safe replace.
+            AIScanResult.objects.filter(scan=scan).delete()
             AIScanResult.objects.create(
                 scan=scan,
                 overall_score=ai_result["overall_score"],
@@ -78,14 +102,21 @@ class PlagiarismCheckService:
             scan.ai_generated_score = ai_result["overall_score"]
             scan.sources_searched = plagiarism_result.get("sources_searched", 0)
             scan.scan_duration_ms = plagiarism_result.get("scan_duration_ms", 0)
-            scan.status = "completed"
+
+            # Never report a crashed/timed-out engine as "0% clean".
+            if plagiarism_error and ai_error:
+                scan.status = "failed"
+            elif plagiarism_error:
+                scan.status = "degraded"
+            else:
+                scan.status = "completed"
+
             scan.save()
 
-        user.increment_scans()
-
         logger.info(
-            f"Scan completed for user {user.id}: "
+            f"Scan {scan.id} finished with status={scan.status} for user {user.id}: "
             f"plagiarism={scan.overall_score}%, ai={scan.ai_generated_score}%"
+            + (f" [plagiarism_error={plagiarism_error}]" if plagiarism_error else "")
         )
 
         return scan

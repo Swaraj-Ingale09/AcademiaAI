@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import { motion } from "framer-motion";
@@ -72,8 +72,16 @@ export default function Login() {
     setLoading(true);
     try {
       await login(email, password);
-      toast.success("Welcome back!");
-      navigate("/dashboard");
+      // Unverified accounts get every AI feature 403'd — send them straight
+      // to the recovery page instead of a dashboard full of dead buttons.
+      const profile = useAuthStore.getState().user;
+      if (profile?.email_verified === false) {
+        toast("Please verify your email to unlock all features", { icon: "📧" });
+        navigate("/verify-email-required");
+      } else {
+        toast.success("Welcome back!");
+        navigate("/dashboard");
+      }
     } catch (err: any) {
       const data = err.response?.data;
       const msg =
@@ -85,11 +93,11 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F4EFE4] dark:bg-[#0C0B0A]">
+    <div className="min-h-screen flex bg-[#f3efe8] dark:bg-[#0b0e18]">
       {/* ══════════════════════════════════
           LEFT PANEL
           ══════════════════════════════════ */}
-      <div className="ink-chapter auth-panel-left flex-col justify-between py-12 px-10 xl:px-14" style={{ background: "linear-gradient(160deg, #171613 0%, #181817 50%, #0C0B0A 100%)" }}>
+      <div className="ink-chapter auth-panel-left flex-col justify-between py-12 px-10 xl:px-14" style={{ background: "linear-gradient(160deg, #121629 0%, #0e1120 50%, #0b0e18 100%)" }}>
         {/* Living-Manuscript atmosphere — aurora mesh + ink blots + drifting glyphs */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="aurora absolute inset-0 opacity-70" />
@@ -103,9 +111,9 @@ export default function Login() {
           {/* Subtle grid */}
           <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:56px_56px]" />
           {/* Top-edge fade */}
-          <div className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-[#181817]/60 to-transparent" />
+          <div className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-[#121629]/60 to-transparent" />
           {/* Bottom-edge fade */}
-          <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-[#0C0B0A]/85 to-transparent" />
+          <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-[#0b0e18]/80 to-transparent" />
         </div>
 
         {/* Logo */}
@@ -126,7 +134,7 @@ export default function Login() {
         <div className="relative z-10 flex flex-col gap-8 my-auto py-10">
           <motion.div {...fadeUp(0.1)}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-brand-400/80 mb-3">
-              Built for academic writing
+              Trusted by 50,000+ researchers
             </p>
             <h1 className="display text-[2.1rem] xl:text-[2.4rem] text-white leading-[1.18] mb-4">
               Your AI-Powered
@@ -145,7 +153,7 @@ export default function Login() {
               <motion.div
                 key={feat.label}
                 {...slideIn(0.2 + i * 0.07)}
-                className="group glare flex items-center gap-3.5 p-3.5 rounded-xl bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] hover:border-brand-400/30 transition-all duration-200"
+                className="group glare flex items-center gap-3.5 p-3.5 rounded-xl bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] hover:border-brand-400/30 transition duration-200"
               >
                 {/* Dot indicator */}
                 <div className="relative flex-shrink-0">
@@ -269,7 +277,7 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
                   aria-label={showPass ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
                 >
                   {showPass ? (
                     <EyeOff className="h-4 w-4" />
@@ -338,6 +346,3 @@ export default function Login() {
     </div>
   );
 }
-
-
-

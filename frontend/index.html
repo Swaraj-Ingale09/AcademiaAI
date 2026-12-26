@@ -1,60 +1,87 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0B0F0E" />
+    <meta name="theme-color" content="#f3efe8" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="AcademiaAI" />
 
-    <title>AcademiaAI - Write boldly. Prove everything.</title>
-    <meta name="description" content="AcademiaAI helps students and researchers move from rough draft to proven final draft: plagiarism checks, AI detection, grammar, paraphrasing, citations, and format verification in one scholarly workspace." />
-    <meta name="keywords" content="plagiarism checker, AI detection, grammar checker, paraphraser, academic writing, citation generator, IEEE format, APA format, MLA format, research tools" />
+    <!-- Primary SEO -->
+    <title>AcademiaAI - AI-Powered Academic Integrity Platform | Plagiarism Checker, AI Detection & Writing Tools</title>
+    <meta name="description" content="AcademiaAI is a comprehensive AI-powered academic integrity platform. Detect plagiarism, identify AI-generated content, check grammar, paraphrase text, format documents to IEEE/APA/MLA standards, and manage citations. Trusted by 50,000+ students and researchers." />
+    <meta name="keywords" content="plagiarism checker, AI detection, grammar checker, paraphraser, academic writing, citation generator, IEEE format, APA format, MLA format, research tools, AI writing detection, humanizer, format verifier" />
 
+    <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://academiaai.com/" />
-    <meta property="og:title" content="AcademiaAI - Write boldly. Prove everything." />
-    <meta property="og:description" content="From draft to proof. A scholarly workspace for originality, clarity, and citations." />
+    <meta property="og:title" content="AcademiaAI - AI-Powered Academic Integrity Platform" />
+    <meta property="og:description" content="Detect plagiarism, identify AI content, check grammar, paraphrase text, and manage citations. The all-in-one academic writing platform for students and researchers." />
     <meta property="og:image" content="https://academiaai.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:site_name" content="AcademiaAI" />
+    <meta property="og:locale" content="en_US" />
 
+    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="AcademiaAI - Write boldly. Prove everything." />
-    <meta name="twitter:description" content="From draft to proof. A scholarly workspace for originality, clarity, and citations." />
+    <meta name="twitter:url" content="https://academiaai.com/" />
+    <meta name="twitter:title" content="AcademiaAI - AI-Powered Academic Integrity Platform" />
+    <meta name="twitter:description" content="Detect plagiarism, identify AI content, check grammar, paraphrase text, and manage citations." />
     <meta name="twitter:image" content="https://academiaai.com/og-image.png" />
 
+    <!-- Canonical -->
     <link rel="canonical" href="https://academiaai.com/" />
+
+    <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
 
-    <!-- DESIGN.md type stack: Instrument Serif (display) + Geist (UI) + Geist Mono (citations) -->
+    <!-- Preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
-      rel="stylesheet"
-    />
 
-    <style>
-      /* Boot palette — matches tokens.css so there is no flash */
-      html { background: #0B0F0E; color-scheme: dark; }
-      html.light { background: #F4F1EA; color-scheme: light; }
-    </style>
+    <!-- Fonts: Bricolage Grotesque (display) · Inter Tight (body) · JetBrains Mono (data)
+         Loaded async: as a render-blocking stylesheet this external request held
+         first paint for ~350ms, and would stall it indefinitely if
+         fonts.googleapis.com were slow or blocked. `display=swap` already means
+         the fallback paints first, so nothing visible changes. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    </noscript>
 
+    <!-- Pre-paint theme script: prevents flash of wrong theme -->
     <script>
       (function () {
         try {
           var t = localStorage.getItem("theme");
-          var cls = t === "light" ? "light" : "dark";
+          var cls = t === "dark" ? "dark" : "light";
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(cls);
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', cls === 'dark' ? '#0B0F0E' : '#F4F1EA');
         } catch (e) {}
       })();
     </script>
+
+    <!--
+      NOTE: do NOT preload /src/main.tsx here. That path only exists under the
+      dev server, 404s in a production build, and the mismatched credentials
+      mode produces a console warning. Vite handles entry preloading itself.
+    -->
+
+    <!--
+      Security headers that are valid in <meta>.
+      X-Frame-Options CANNOT be set via <meta> (browsers reject it and log an
+      error) — set it in the server config instead; see nginx/ and the Django
+      middleware. Clickjacking protection is enforced there.
+    -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
   </head>
-  <body>
+  <body class="bg-surface-50 dark:bg-[#080a17] antialiased">
     <noscript>You need to enable JavaScript to run AcademiaAI.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

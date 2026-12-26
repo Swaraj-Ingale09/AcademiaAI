@@ -5,16 +5,55 @@ from .models import PlagiarismScan, PlagiarismMatch, RewriteHistory, GrammarChec
 class PlagiarismMatchSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlagiarismMatch
-        fields = "__all__"
+        fields = [
+            "id", "matched_text", "source_url", "source_title", "source_snippet",
+            "similarity_score", "match_type", "position_start", "position_end",
+            "confidence", "engine",
+        ]
 
 
 class PlagiarismScanSerializer(serializers.ModelSerializer):
+    """Detail serializer.
+
+    Excludes ``original_text`` (up to 500k chars per row) — list endpoints were
+    shipping entire documents with every history entry. Fetch the body via the
+    report endpoint instead.
+
+    ``scan_id`` / ``created_at`` are aliases the frontend contract depends on.
+    """
+
     matches = PlagiarismMatchSerializer(many=True, read_only=True)
+    scan_id = serializers.IntegerField(source="id", read_only=True)
+    created_at = serializers.DateTimeField(source="scanned_at", read_only=True)
+    matches_count = serializers.SerializerMethodField()
 
     class Meta:
         model = PlagiarismScan
-        fields = "__all__"
-        read_only_fields = ["user", "overall_score", "ai_generated_score", "word_count", "scanned_at"]
+        exclude = ["original_text"]
+        read_only_fields = [
+            "user", "overall_score", "ai_generated_score", "word_count",
+            "sentence_count", "scanned_at",
+        ]
+
+    def get_matches_count(self, obj) -> int:
+        return len(obj.matches.all())
+
+
+class PlagiarismScanListSerializer(PlagiarismScanSerializer):
+    """History list: no matches array, no document body."""
+
+    class Meta(PlagiarismScanSerializer.Meta):
+        exclude = ["original_text"]
+        read_only_fields = PlagiarismScanSerializer.Meta.read_only_fields
+
+    def get_matches_count(self, obj) -> int:
+        # History view annotates ``_matches_count`` (single COUNT query) —
+        # use it when present; otherwise fall back to the prefetched relation
+        # (detail view still prefetches "matches" for the array itself).
+        annotated = getattr(obj, "_matches_count", None)
+        if annotated is not None:
+            return annotated
+        return len(obj.matches.all())
 
 
 class PlagiarismCheckSerializer(serializers.Serializer):

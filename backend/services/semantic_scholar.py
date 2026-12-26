@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 import requests
 
@@ -8,7 +9,14 @@ SEMANTIC_SCHOLAR_API = "https://api.semanticscholar.org/graph/v1"
 
 
 class SemanticScholarEngine:
-    """Semantic Scholar API with strict rate limiting for free tier."""
+    """Semantic Scholar API with strict rate limiting for free tier.
+
+    A free API key (``SEMANTIC_SCHOLAR_API_KEY`` from
+    semanticscholar.org/dashboard) is sent as ``x-api-key``: unauthenticated
+    requests share one global IP pool, so a key lifts the org out of the
+    crowd. The key is read at CALL time — tests and deploys can set it after
+    construction.
+    """
 
     def __init__(self):
         self.base_url = SEMANTIC_SCHOLAR_API
@@ -19,6 +27,11 @@ class SemanticScholarEngine:
         self.disabled = False
         self.disabled_at = 0
         self.circuit_breaker_reset_seconds = 300  # Reset after 5 minutes
+
+    @staticmethod
+    def _headers() -> dict:
+        key = os.environ.get("SEMANTIC_SCHOLAR_API_KEY", "").strip()
+        return {"x-api-key": key} if key else {}
 
     def _wait_for_rate_limit(self):
         """Enforce minimum interval between requests."""
@@ -46,7 +59,9 @@ class SemanticScholarEngine:
                     "limit": min(limit, 3),
                     "fields": "title,abstract,url,year,authors,citationCount",
                 }
-                response = requests.get(url, params=params, timeout=8)
+                response = requests.get(
+                    url, params=params, timeout=8, headers=self._headers()
+                )
 
                 if response.status_code == 429:
                     wait_time = 5 * (attempt + 1)  # 5s, 10s, 15s
@@ -61,26 +76,51 @@ class SemanticScholarEngine:
                 data = response.json()
                 self.consecutive_failures = 0  # reset on success
 
+                papers = data.get("data") if isinstance(data, dict) else None
+                if not isinstance(papers, list):
+                    return []
+
                 results = []
-                for paper in data.get("data", []):
-                    abstract = paper.get("abstract", "") or ""
+                for paper in papers:
+                    if not isinstance(paper, dict):
+                        continue
+                    abstract = paper.get("abstract") or ""
+                    if not isinstance(abstract, str):
+                        abstract = str(abstract)
+                    title = paper.get("title")
+                    if not isinstance(title, str):
+                        title = str(title) if title is not None else ""
+                    raw_authors = paper.get("authors")
+                    author_names = []
+                    if isinstance(raw_authors, list):
+                        for a in raw_authors[:3]:
+                            if isinstance(a, dict):
+                                name = a.get("name", "")
+                                author_names.append(
+                                    name if isinstance(name, str) else str(name)
+                                )
+                    citations = paper.get("citationCount")
                     results.append(
                         {
-                            "url": paper.get("url", ""),
-                            "title": paper.get("title", ""),
+                            "url": str(paper.get("url") or ""),
+                            "title": title,
                             "source_snippet": abstract[:500],
                             "year": paper.get("year"),
-                            "authors": [
-                                a.get("name", "") for a in paper.get("authors", [])[:3]
-                            ],
-                            "citation_count": paper.get("citationCount", 0),
+                            "authors": author_names,
+                            "citation_count": citations
+                            if isinstance(citations, int)
+                            else 0,
                         }
                     )
                 return results
 
             except requests.exceptions.RequestException as e:
                 logger.error(f"Semantic Scholar failed: {e}")
-                return []
+                # Fall through to the shared tail: the old `return []` here
+                # skipped the failure counter, so the circuit breaker NEVER
+                # tripped on network outages and every scan kept hammering a
+                # dead endpoint.
+                break
             except Exception as e:
                 logger.error(f"Semantic Scholar error: {e}")
                 return []
@@ -97,7 +137,9 @@ class SemanticScholarEngine:
         try:
             url = f"{self.base_url}/paper/{paper_id}"
             params = {"fields": "title,abstract,url,year,authors,citationCount"}
-            response = requests.get(url, params=params, timeout=10)
+            response = requests.get(
+                url, params=params, timeout=10, headers=self._headers()
+            )
             response.raise_for_status()
             return response.json()
         except Exception as e:
@@ -108,7 +150,9 @@ class SemanticScholarEngine:
         try:
             url = f"{self.base_url}/paper/search"
             params = {"query": title, "limit": 3, "fields": "title,abstract,url,year"}
-            response = requests.get(url, params=params, timeout=10)
+            response = requests.get(
+                url, params=params, timeout=10, headers=self._headers()
+            )
             response.raise_for_status()
             return response.json().get("data", [])
         except Exception as e:

@@ -12,6 +12,7 @@ from .serializers import (
 )
 from services.groq_service import rewrite_text, check_grammar, humanize_text
 from core.permissions import IsEmailVerified
+from core.audit import log_action
 
 logger = logging.getLogger("apps")
 
@@ -36,9 +37,16 @@ class ParaphraseView(APIView):
         )
 
         if not result["success"]:
+            # Org-level Groq quota denial → 429 (not 500): the user should
+            # retry later, not report an outage.
+            code = (
+                status.HTTP_429_TOO_MANY_REQUESTS
+                if result.get("quota_exceeded")
+                else status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
             return Response(
                 {"error": result.get("error", "Paraphrasing failed")},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status=code,
             )
 
         history = RewriteHistory.objects.create(
@@ -75,9 +83,14 @@ class GrammarCheckView(APIView):
         result = check_grammar(text=data["text"], mode=data["mode"])
 
         if not result["success"]:
+            code = (
+                status.HTTP_429_TOO_MANY_REQUESTS
+                if result.get("quota_exceeded")
+                else status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
             return Response(
                 {"error": result.get("error", "Grammar check failed")},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status=code,
             )
 
         history = GrammarCheck.objects.create(
@@ -115,9 +128,14 @@ class HumanizeView(APIView):
         result = humanize_text(text=data["text"], mode=data["mode"])
 
         if not result["success"]:
+            code = (
+                status.HTTP_429_TOO_MANY_REQUESTS
+                if result.get("quota_exceeded")
+                else status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
             return Response(
                 {"error": result.get("error", "Humanization failed")},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status=code,
             )
 
         return Response({
@@ -148,18 +166,40 @@ class GrammarCheckHistoryView(generics.ListAPIView):
 class AIDetectView(APIView):
     """Standalone AI detection endpoint."""
     permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
+    throttle_scope = "ai_detect"
+
+    MAX_TEXT_LENGTH = 100_000  # pure-Python detector — bound the work per request
 
     def post(self, request):
         text = request.data.get("text", "")
-        if not text or len(text.split()) < 20:
+        # Non-string payloads (list/dict/int) used to crash .split() → 500.
+        if not isinstance(text, str) or len(text.split()) < 20:
             return Response(
                 {"error": "Text must be at least 20 words for reliable AI detection"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(text) > self.MAX_TEXT_LENGTH:
+            return Response(
+                {"error": f"Text too long. Maximum is {self.MAX_TEXT_LENGTH:,} characters."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         from ml.ai_detector import AIDetector
         detector = AIDetector()
         result = detector.detect(text)
+
+        # Persist usage: AI detection has no history table, so this audit row
+        # is what the admin console's feature-usage panel counts.
+        log_action(
+            user=request.user,
+            action="ai_detect",
+            resource_type="ai_detection",
+            request=request,
+            details={
+                "words": len(text.split()),
+                "ai_score": result["overall_score"],
+            },
+        )
 
         return Response({
             "overall_score": result["overall_score"],

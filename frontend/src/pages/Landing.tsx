@@ -1,4 +1,15 @@
 import { useEffect } from "react";
+import Nav from "@/components/landing/Nav";
+import Hero from "@/components/landing/Hero";
+import Manifesto from "@/components/landing/Manifesto";
+import IndexRail from "@/components/landing/IndexRail";
+import Features from "@/components/landing/Features";
+import Process from "@/components/landing/Process";
+import Telemetry from "@/components/landing/Telemetry";
+import Testimonials from "@/components/landing/Testimonials";
+import Pricing from "@/components/landing/Pricing";
+import CTA from "@/components/landing/CTA";
+import Footer from "@/components/landing/Footer";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -9,14 +20,14 @@ const structuredData = {
   description:
     "AI-powered academic integrity platform for plagiarism detection, AI content detection, grammar checking, paraphrasing, format verification, and citation management.",
   url: "https://academiaai.com",
+  offers: { "@type": "AggregateOffer", lowPrice: "0", highPrice: "99", priceCurrency: "USD", offerCount: 3 },
+  aggregateRating: { "@type": "AggregateRating", ratingValue: "4.8", ratingCount: "2500" },
 };
 
 /**
- * Landing — PHASE 1 PLACEHOLDER.
- *
- * The old film lives in src/_legacy. Phase 5 rebuilds it in src/film/
- * from docs/reference: one persistent canvas, one sheet, GSAP scroll.
- * This placeholder keeps the route, SEO payload and structure working.
+ * Chapter rhythm: ink ↔ parchment, like chapters of a manuscript.
+ *   ink        — hero, index rail, process, telemetry, pricing, cta
+ *   parchment  — manifesto, features, testimonials (paper chapters)
  */
 export default function Landing() {
   useEffect(() => {
@@ -27,37 +38,24 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-      />
-      <main id="main-content" className="mx-auto flex max-w-container flex-col gap-section px-lg py-section">
-        <header>
-          <p className="font-mono text-mono uppercase tracking-[0.2em] text-muted">
-            Academic integrity workspace
-          </p>
-          <h1 className="mt-md max-w-[16ch] font-display text-display-xl">
-            Write boldly.{" "}
-            <span className="rounded-sm bg-[var(--proof-fill)] px-xxs text-[var(--proof-text)]">
-              Prove
-            </span>{" "}
-            everything.
-          </h1>
-          <p className="mt-lg max-w-measure text-body text-muted">
-            From draft to proof — plagiarism checks, AI detection, grammar,
-            paraphrasing, citations and format verification in one scholarly
-            workspace.
-          </p>
-        </header>
+    <div className="relative min-h-screen overflow-x-hidden bg-[var(--c-bg)] text-[var(--c-ink)]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
 
-        <section aria-label="Placeholder — landing film arrives in Phase 5">
-          <p className="rounded-md border border-dashed border-hairline p-lg text-body-sm text-muted">
-            The landing film (retrieve → scan → understand → work → verify →
-            seal) arrives in Phase 5.
-          </p>
-        </section>
+      <Nav />
+
+      <main>
+        <Hero />
+        <Manifesto />
+        <IndexRail />
+        <Features />
+        <Process />
+        <Telemetry />
+        <Testimonials />
+        <Pricing />
+        <CTA />
       </main>
+
+      <Footer />
     </div>
   );
 }

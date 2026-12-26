@@ -22,7 +22,7 @@ class ScanReportDownloadView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if scan.status != "completed":
+        if scan.status not in ("completed", "degraded"):
             return Response(
                 {"error": "Report is only available for completed scans"},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -62,7 +62,7 @@ class ScanReportView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if scan.status != "completed":
+        if scan.status not in ("completed", "degraded"):
             return Response(
                 {"error": "Report is only available for completed scans"},
                 status=status.HTTP_400_BAD_REQUEST,

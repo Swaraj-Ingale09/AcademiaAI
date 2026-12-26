@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useParaphrase } from "@/hooks/useParaphraser";
 import { PenTool, Loader2, RotateCcw, Copy, Check, ChevronDown, History } from "lucide-react";
@@ -68,9 +68,9 @@ export default function Paraphraser() {
 
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
-          <div className="tool-icon-wrap relative bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(203,163,91,0.35)]">
+          <div className="tool-icon-wrap relative bg-gradient-to-br from-accent-400 to-accent-600 shadow-[0_6px_20px_rgba(125,101,68,0.35)]">
             <PenTool className="w-5 h-5 text-white" />
-            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(201,169,106,0.7)]" />
+            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(125,101,68,0.7)]" />
           </div>
           <div>
             <h2 className="text-lg font-bold font-display tracking-tight text-surface-900 dark:text-white leading-tight">
@@ -93,7 +93,7 @@ export default function Paraphraser() {
                 border border-surface-200 dark:border-surface-700/60
                 text-sm font-medium text-surface-700 dark:text-surface-200
                 hover:border-brand-500/50 dark:hover:border-brand-500/50
-                transition-all duration-150 min-w-[180px] justify-between
+                transition duration-150 min-w-[180px] justify-between
                 glare"
             >
               <span className="flex items-center gap-2">
@@ -120,7 +120,7 @@ export default function Paraphraser() {
                     <button
                       key={m.id}
                       onClick={() => { setMode(m.id); setShowModes(false); }}
-                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-all duration-100 ${
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition duration-100 ${
                         mode === m.id
                           ? "bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300"
                           : "text-surface-700 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800/60"

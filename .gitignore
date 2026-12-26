@@ -39,11 +39,26 @@ logs/
 # IDE
 .vscode/
 .idea/
+.agents/
 *.swp
 *.swo
 *~
 .DS_Store
 Thumbs.db
+
+# Local tooling and scratch artifacts
+create_film.py
+color_palette
+image.png
+skills-lock.json
+/package-lock.json
+/_drop_testdb.py
+/backend/_drop_testdb.py
+/frontend/src/test/debug_scratch.test.ts
+/BACKEND_EXTREME_AUDIT.md
+/FRONTEND_REVERSION_MANIFEST.md
+/MASTER_ENHANCEMENT_PLAN.md
+/ultimate-feature-enhancement-plan.md
 
 # Docker
 *.pid

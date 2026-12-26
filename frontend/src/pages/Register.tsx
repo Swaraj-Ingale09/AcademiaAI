@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import { motion } from "framer-motion";
@@ -106,9 +106,17 @@ export default function Register() {
     }
     setLoading(true);
     try {
-      await register(form);
-      toast.success("Account created! Welcome to AcademiaAI ðŸŽ‰");
-      navigate("/dashboard");
+      const result = await register(form);
+      const token = result.verification_url?.split("/verify-email/")[1];
+      if (token) {
+        // DEBUG backend handed us the link directly (console email backend
+        // never delivers mail) — complete verification immediately.
+        toast.success("Account created! Verifying your email…");
+        navigate(`/verify-email/${token}`);
+      } else {
+        toast.success("Account created! Check your email to verify your account.");
+        navigate("/verify-email-required");
+      }
     } catch (err: any) {
       const data = err.response?.data;
       const msg =
@@ -126,11 +134,11 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F4EFE4] dark:bg-[#0C0B0A]">
+    <div className="min-h-screen flex bg-[#f3efe8] dark:bg-[#0b0e18]">
       {/* ══════════════════════════════════
           LEFT PANEL
           ══════════════════════════════════ */}
-      <div className="ink-chapter auth-panel-left flex-col justify-between py-12 px-10 xl:px-14" style={{ background: "linear-gradient(160deg, #171613 0%, #181817 50%, #0C0B0A 100%)" }}>
+      <div className="ink-chapter auth-panel-left flex-col justify-between py-12 px-10 xl:px-14" style={{ background: "linear-gradient(160deg, #121629 0%, #0e1120 50%, #0b0e18 100%)" }}>
         {/* Living-Manuscript atmosphere — aurora mesh + ink blots + drifting glyphs */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="aurora absolute inset-0 opacity-70" />
@@ -144,8 +152,8 @@ export default function Register() {
           {/* Subtle grid */}
           <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:56px_56px]" />
           {/* Edge fades */}
-          <div className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-[#181817]/60 to-transparent" />
-          <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-[#0C0B0A]/85 to-transparent" />
+          <div className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-[#121629]/60 to-transparent" />
+          <div className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-[#0b0e18]/80 to-transparent" />
         </div>
 
         {/* Logo */}
@@ -185,7 +193,7 @@ export default function Register() {
               <motion.div
                 key={feat.label}
                 {...slideIn(0.2 + i * 0.07)}
-                className="group glare flex items-center gap-3.5 p-3.5 rounded-xl bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] hover:border-brand-400/30 transition-all duration-200"
+                className="group glare flex items-center gap-3.5 p-3.5 rounded-xl bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.07] hover:border-brand-400/30 transition duration-200"
               >
                 {/* Dot indicator */}
                 <div className="relative flex-shrink-0">
@@ -277,7 +285,7 @@ export default function Register() {
                   value={form.username}
                   onChange={(e) => update("username", e.target.value)}
                   className="input-field focus:ring-brand-500/40 focus:border-brand-500"
-                  placeholder="yourname"
+                  placeholder="johndoe"
                   required
                 />
               </div>
@@ -326,7 +334,7 @@ export default function Register() {
                       type="button"
                       onClick={() => update("role", id)}
                       className={[
-                        "relative glare flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl text-xs font-medium border transition-all duration-150",
+                        "relative glare flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl text-xs font-medium border transition duration-150",
                         active
                           ? "bg-brand-500 text-white border-transparent shadow-md shadow-brand-500/25"
                           : "border-slate-200 text-slate-600 hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:text-slate-400 dark:hover:border-brand-400/40 dark:hover:bg-white/[0.04]",
@@ -361,7 +369,7 @@ export default function Register() {
                   type="button"
                   onClick={() => setShowPass((v) => !v)}
                   aria-label={showPass ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
                 >
                   {showPass ? (
                     <EyeOff className="h-4 w-4" />
@@ -391,7 +399,7 @@ export default function Register() {
               {/* Inline mismatch hint */}
               {form.password_confirm.length > 0 &&
                 form.password !== form.password_confirm && (
-                  <p className="field-error mt-1.5">Passwords don't match</p>
+                  <p className="field-error mt-1.5">Passwords don&apos;t match</p>
                 )}
             </div>
 
@@ -460,6 +468,3 @@ export default function Register() {
     </div>
   );
 }
-
-
-

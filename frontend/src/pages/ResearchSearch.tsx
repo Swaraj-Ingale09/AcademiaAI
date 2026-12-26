@@ -1,7 +1,8 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 import { useResearchSearch } from "@/hooks/useResearchSearch";
+import { formatNumber } from "@/utils";
 import { Search, Loader2, ExternalLink, BookOpen, Calendar, Users } from "lucide-react";
 
 export default function ResearchSearch() {
@@ -53,7 +54,7 @@ export default function ResearchSearch() {
       >
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
-          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(201,169,106,0.35)]">
+          <div className="tool-icon-wrap bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_6px_20px_rgba(125,101,68,0.35)]">
             <Search className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -119,7 +120,7 @@ export default function ResearchSearch() {
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm text-surface-500 dark:text-surface-400">
               <span className="font-mono font-semibold text-accent-600 dark:text-accent-400">
-                {data.total.toLocaleString()}
+                {formatNumber(data.total)}
               </span>{" "}
               results found
             </p>
@@ -134,7 +135,7 @@ export default function ResearchSearch() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05, duration: 0.3 }}
-                className="glass-card-hover glare p-5 hover:shadow-[0_10px_30px_rgba(201,169,106,0.16)]"
+                className="glass-card-hover glare p-5 hover:shadow-[0_10px_30px_rgba(125,101,68,0.16)]"
               >
                 <div className="flex items-start gap-4">
                   {/* Content */}
@@ -167,7 +168,7 @@ export default function ResearchSearch() {
                       {/* Citation count badge */}
                       {paper.citation_count !== undefined && (
                         <span className="badge bg-accent-50 text-accent-700 border border-accent-200/60 dark:bg-accent-500/15 dark:text-accent-300 dark:border-accent-500/20">
-                          {paper.citation_count.toLocaleString()} citations
+                          {formatNumber(paper.citation_count)} citations
                         </span>
                       )}
 

@@ -52,11 +52,24 @@ def health_check(request):
         for v in checks.values()
     ) else "degraded"
 
+    # A dead database means the app cannot serve anything — report 503 so
+    # load balancers/uptime checks stop routing traffic here. Redis/disk
+    # problems only degrade (LocMem fallback, disk warning) and stay 200.
+    if checks.get("database") != "ok":
+        return Response(
+            {"status": "unhealthy", "checks": checks},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
     return Response({"status": overall, "checks": checks})
 
 
 @api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
+# Admin-only: these are platform-wide numbers (total scans across every
+# user, active users, error rate) — not personal stats. Regular accounts
+# get their own numbers from /api/auth/stats/ instead, and the frontend
+# never calls this endpoint unless the profile says is_admin.
+@permission_classes([permissions.IsAdminUser])
 def metrics_view(request):
     from plagiarism.models import PlagiarismScan
     from core.audit import AuditLog
