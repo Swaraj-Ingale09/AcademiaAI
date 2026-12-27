@@ -203,6 +203,18 @@ def _template_questions(context: dict) -> list:
                 "must exist, in the style your program requires."
             ),
         })
+    else:
+        questions.append({
+            "question": (
+                "The scan found no matching sources — how do you know every "
+                "chapter is fully original?"
+            ),
+            "counter": (
+                "Present the clean scan as evidence, then walk the committee "
+                "through your sources, notes and drafting process for each "
+                "chapter."
+            ),
+        })
     if context["ai_generated_score"] >= 40.0:
         questions.append({
             "question": (
@@ -274,20 +286,6 @@ def _template_recommendations(context: dict) -> list:
 _FENCE_RE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$", re.MULTILINE)
 
 
-def _normalize_extracted_json(value):
-    """Normalize extraction artefacts caused by escaped quotes in model output."""
-    if isinstance(value, dict):
-        return {
-            key: _normalize_extracted_json(item)
-            for key, item in value.items()
-        }
-    if isinstance(value, list):
-        return [_normalize_extracted_json(item) for item in value]
-    if isinstance(value, str):
-        return re.sub(r"\{\s*(?=\")", "", value)
-    return value
-
-
 def _extract_json(content: str) -> dict | None:
     """Pull the first JSON object out of arbitrary model output.
 
@@ -299,10 +297,12 @@ def _extract_json(content: str) -> dict | None:
     text = _FENCE_RE.sub("", content).strip()
 
     # Fast path: the whole payload is already an object.
+    # (No post-processing of values: json decoding is faithful, and any
+    # "cleanup" pass would corrupt legitimate text like {"key": ...}.)
     try:
         parsed = json.loads(text)
         if isinstance(parsed, dict):
-            return _normalize_extracted_json(parsed)
+            return parsed
     except ValueError:
         pass
 
@@ -312,7 +312,7 @@ def _extract_json(content: str) -> dict | None:
         try:
             parsed, _ = json.JSONDecoder().raw_decode(text[start:])
             if isinstance(parsed, dict):
-                return _normalize_extracted_json(parsed)
+                return parsed
         except json.JSONDecodeError:
             pass
         start = text.find("{", start + 1)

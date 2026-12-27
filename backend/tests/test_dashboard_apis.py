@@ -8,7 +8,7 @@ The split under test:
 import pytest
 from rest_framework.test import APIRequestFactory
 
-from core.audit import log_action
+from core.audit import AuditLog, log_action
 from documents.models import Document
 from plagiarism.models import GrammarCheck, PlagiarismScan, RewriteHistory
 
@@ -224,3 +224,59 @@ def test_actions_catalogue_lists_existing(staff_client, user):
     response = staff_client.get("/api/admin/actions/")
     assert response.status_code == 200
     assert "login" in response.data["actions"]
+
+
+# ─── Auth audit hooks (they feed the admin activity stream) ──────────────────
+
+
+def test_successful_login_is_audited_with_ip(api_client, user):
+    response = api_client.post(
+        "/api/auth/login/", {"email": user.email, "password": "testpass123"}
+    )
+    assert response.status_code == 200
+
+    log = AuditLog.objects.filter(user=user, action="login").first()
+    assert log is not None, "successful login must write an audit row"
+    assert log.ip_address, "the row must carry the client IP"
+    assert log.resource_type == "auth"
+
+
+def test_failed_login_is_audited_with_ip(api_client, user):
+    response = api_client.post(
+        "/api/auth/login/", {"email": user.email, "password": "wrong-password"}
+    )
+    assert response.status_code == 401
+
+    log = AuditLog.objects.filter(action="login_failed").first()
+    assert log is not None, "failed login must write an audit row"
+    assert log.ip_address, "the row must carry the client IP for the security view"
+    assert log.user_id == user.id  # known account → attached to it
+
+
+def test_register_is_audited(api_client):
+    response = api_client.post(
+        "/api/auth/register/",
+        {
+            "email": "audit-new@example.com",
+            "username": "auditnew",
+            "password": "StrongPass123!",
+            "password_confirm": "StrongPass123!",
+            "university": "MIT",
+            "role": "student",
+        },
+    )
+    assert response.status_code == 201
+
+    from django.contrib.auth import get_user_model
+
+    new_user = get_user_model().objects.get(email="audit-new@example.com")
+    assert AuditLog.objects.filter(user=new_user, action="register").exists()
+
+
+def test_change_password_is_audited(auth_client, user):
+    response = auth_client.post(
+        "/api/auth/change-password/",
+        {"old_password": "testpass123", "new_password": "NewSecret456!"},
+    )
+    assert response.status_code == 200
+    assert AuditLog.objects.filter(user=user, action="password_change").exists()

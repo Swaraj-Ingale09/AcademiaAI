@@ -80,7 +80,7 @@ function SidebarContent({
   collapsed: boolean;
   onToggle: () => void;
   onMobileClose?: () => void;
-  user: { username?: string; email?: string; role?: string } | null;
+  user: { username?: string; email?: string; role?: string; is_admin?: boolean } | null;
   logout: () => void;
   location: { pathname: string };
 }) {
@@ -145,6 +145,9 @@ function SidebarContent({
             {group.items.map((item) => {
               const isActive = location.pathname === item.path;
               const Icon = item.icon;
+              // Master admins see the console label on the dashboard entry
+              const label =
+                item.path === "/dashboard" && user?.is_admin ? "Admin Console" : item.label;
               return (
                 <div key={item.path} className="relative">
                   <Link
@@ -174,7 +177,7 @@ function SidebarContent({
                           transition={{ duration: 0.15 }}
                           className="overflow-hidden whitespace-nowrap"
                         >
-                          {item.label}
+                          {label}
                         </motion.span>
                       )}
                     </AnimatePresence>
@@ -190,7 +193,7 @@ function SidebarContent({
                         transition={{ duration: 0.12 }}
                         className="tooltip top-1/2 -translate-y-1/2 z-50 pointer-events-none"
                       >
-                        {item.label}
+                        {label}
                         <div className="absolute left-0 top-1/2 -translate-x-[3px] -translate-y-1/2 w-1.5 h-1.5 rotate-45 bg-surface-900 dark:bg-surface-700" />
                       </motion.div>
                     )}
@@ -256,7 +259,11 @@ function SidebarContent({
                   {user?.username || user?.email?.split("@")[0]}
                 </p>
                 <p className="truncate text-[11px] text-surface-400 dark:text-surface-500">
-                  {user?.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : "User"}
+                  {user?.is_admin
+                    ? "Master Admin"
+                    : user?.role
+                      ? user.role.charAt(0).toUpperCase() + user.role.slice(1)
+                      : "User"}
                 </p>
               </motion.div>
             )}

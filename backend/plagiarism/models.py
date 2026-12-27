@@ -1,6 +1,10 @@
 from django.db import models
 from django.conf import settings
 
+# Collaboration models live in their own module (isolation from
+# concurrent sessions); imported here so Django's app registry sees them.
+from .collab_models import CollabSession, CollabContribution  # noqa: F401
+
 
 class PlagiarismScan(models.Model):
     STATUS_CHOICES = [

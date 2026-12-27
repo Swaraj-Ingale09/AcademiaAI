@@ -19,6 +19,7 @@ from .verification import (
 )
 from .models import PasswordResetToken
 from plagiarism.models import PlagiarismScan, RewriteHistory, GrammarCheck
+from core.audit import log_action
 from documents.models import Document
 import logging
 
@@ -81,6 +82,11 @@ class RegisterView(generics.CreateAPIView):
         try:
             user = serializer.save()
             token = send_verification_email(user)
+            # Admin console: the register event (with IP/user-agent) is what
+            # the activity stream shows for new signups.
+            log_action(
+                user=user, action="register", resource_type="auth", request=request
+            )
 
             refresh = RefreshToken.for_user(user)
             payload = {
@@ -144,6 +150,15 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                     },
                     status=status.HTTP_423_LOCKED,
                 )
+            # Security signal for the admin console: failed logins carry the
+            # client IP + user agent, so credential-stuffing is visible.
+            log_action(
+                user=User.objects.filter(email__iexact=email).first(),
+                action="login_failed",
+                resource_type="auth",
+                request=request,
+                details={"email": email},
+            )
             return Response(
                 {
                     "error": True,
@@ -154,6 +169,9 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
         clear_failed_attempts(email)
         user = serializer.user
+        # Admin console: successful logins land in the activity stream with
+        # their client IP + user agent.
+        log_action(user=user, action="login", resource_type="auth", request=request)
         refresh = RefreshToken.for_user(user)
         response = Response(
             {
@@ -177,6 +195,37 @@ class CookieTokenRefreshView(TokenRefreshView):
     # and a single stale session produced 429 storms.
     throttle_scope = "token_refresh"
 
+    @staticmethod
+    def _clear_auth_cookies(response):
+        """Dead/expired refresh credential: clear BOTH auth cookies so the
+        browser stops re-sending a value that can only ever fail — that stale
+        cookie was the engine of the profile→refresh→reload request loop.
+
+        Only 4xx credential errors qualify: 429 (throttle) and 5xx are
+        transient and must never wipe a live session."""
+        if not (400 <= response.status_code < 500) or response.status_code == 429:
+            return
+        response.delete_cookie(
+            settings.AUTH_COOKIE,
+            path='/',
+            samesite=getattr(settings, 'AUTH_COOKIE_SAMESITE', 'Lax'),
+        )
+        response.delete_cookie(
+            settings.AUTH_COOKIE_REFRESH,
+            path='/api/auth/token/refresh/',
+            samesite=getattr(settings, 'AUTH_COOKIE_SAMESITE', 'Lax'),
+        )
+
+    def handle_exception(self, exc):
+        # simplejwt RAISES InvalidToken/TokenError instead of returning 400 —
+        # DRF's dispatch catches that before post() ever gets a response, so
+        # clearing here is what actually covers the dead-session path (and
+        # throttling/parse errors, which also raise).
+        response = super().handle_exception(exc)
+        if response is not None:
+            self._clear_auth_cookies(response)
+        return response
+
     def post(self, request, *args, **kwargs):
         # Inject cookie refresh token into request data if not already provided
         cookie_refresh = request.COOKIES.get(getattr(settings, 'AUTH_COOKIE_REFRESH', 'refresh_token'))
@@ -194,21 +243,7 @@ class CookieTokenRefreshView(TokenRefreshView):
             if new_access:
                 _set_auth_cookies(response, new_access, new_refresh)
         else:
-            # Dead/expired refresh cookie: clear BOTH auth cookies so the
-            # browser stops re-sending a credential that can only ever 401 —
-            # that stale cookie was the engine of the profile→refresh→reload
-            # request loop. (429 never reaches here — throttling rejects
-            # before the view runs, so a rate limit never wipes the session.)
-            response.delete_cookie(
-                settings.AUTH_COOKIE,
-                path='/',
-                samesite=getattr(settings, 'AUTH_COOKIE_SAMESITE', 'Lax'),
-            )
-            response.delete_cookie(
-                settings.AUTH_COOKIE_REFRESH,
-                path='/api/auth/token/refresh/',
-                samesite=getattr(settings, 'AUTH_COOKIE_SAMESITE', 'Lax'),
-            )
+            self._clear_auth_cookies(response)
 
         return response
 
@@ -289,6 +324,10 @@ class ChangePasswordView(APIView):
 
         request.user.set_password(new_password)
         request.user.save()
+
+        log_action(
+            user=request.user, action="password_change", resource_type="auth", request=request
+        )
 
         from rest_framework_simplejwt.tokens import RefreshToken
         RefreshToken.for_user(request.user)
@@ -508,6 +547,7 @@ class VerifyEmailView(APIView):
         user.email_verified_at = timezone.now()
         user.save(update_fields=["email_verified", "email_verified_at"])
 
+        log_action(user=user, action="email_verify", resource_type="auth", request=request)
         audit_logger.info(f"Email verified for {user.email}")
         return Response({"message": "Email verified successfully"}, status=status.HTTP_200_OK)
 
@@ -681,6 +721,9 @@ class CompletePasswordResetView(APIView):
 
         reset_token.mark_used()
 
+        log_action(
+            user=user, action="password_reset", resource_type="auth", request=request
+        )
         audit_logger.info(f"Password reset completed for {user.email}")
         return Response(
             {"success": True, "message": "Password has been reset successfully."},

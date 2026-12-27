@@ -72,16 +72,17 @@ export default function Login() {
     setLoading(true);
     try {
       await login(email, password);
-      // Unverified accounts get every AI feature 403'd — send them straight
-      // to the recovery page instead of a dashboard full of dead buttons.
+      // Unverified accounts keep full access to the personal workspace
+      // (quota, history, activity all work) — the dashboard carries a
+      // verification banner instead. The hard gate stays where a blocked
+      // feature actually 403s (see api.ts → /verify-email-required).
       const profile = useAuthStore.getState().user;
       if (profile?.email_verified === false) {
         toast("Please verify your email to unlock all features", { icon: "📧" });
-        navigate("/verify-email-required");
       } else {
         toast.success("Welcome back!");
-        navigate("/dashboard");
       }
+      navigate("/dashboard");
     } catch (err: any) {
       const data = err.response?.data;
       const msg =

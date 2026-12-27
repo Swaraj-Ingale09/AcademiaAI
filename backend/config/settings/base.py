@@ -172,6 +172,20 @@ REST_FRAMEWORK = {
         "grammar_check": "30/hour",
         # Defense Assistant: heavy LLM call, few per user
         "defense": "10/hour",
+        # Citation Graph: one LLM link pass per request
+        "citation_graph": "20/hour",
+        # Predictive Integrity Analytics: offline, no LLM cost
+        "pia": "60/hour",
+        # Ethical Safe-Suggest: LLM + verification, few per user
+        "safe_suggest": "30/hour",
+        # Cross-institutional benchmarking: offline DP aggregates
+        "benchmark": "60/hour",
+        # Code AST similarity: offline CPU comparison
+        "code_similarity": "60/hour",
+        # Collaboration: writes (create/contribute)
+        "collab": "60/hour",
+        # Collaboration: snapshot polling reads
+        "collab_poll": "600/hour",
         "burst": "3/minute",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

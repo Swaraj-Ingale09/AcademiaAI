@@ -9,6 +9,7 @@ from .views import (
     CitationVerifyView,
     CitationSearchView,
 )
+from .graph_views import CitationGraphView
 
 urlpatterns = [
     path("", DocumentListCreateView.as_view(), name="document-list"),
@@ -20,4 +21,6 @@ urlpatterns = [
     path("citations/create/", CitationCreateView.as_view(), name="citation-create"),
     path("citations/verify/", CitationVerifyView.as_view(), name="citation-verify"),
     path("citations/search/", CitationSearchView.as_view(), name="citation-search"),
+    # Citation Graph Builder
+    path("citation-graph/", CitationGraphView.as_view(), name="citation-graph"),
 ]

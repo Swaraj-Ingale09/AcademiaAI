@@ -118,9 +118,15 @@ class TestRecommendAction:
     def test_table(self, mtype, sim, expected):
         assert recommend_action(mtype, sim) == expected
 
-    @pytest.mark.parametrize("sim", [None, "abc", "92", float("nan"), True, []])
+    @pytest.mark.parametrize("sim", [None, "abc", float("nan"), True, []])
     def test_hostile_similarity_falls_back_to_cite(self, sim):
         assert recommend_action("exact", sim) == "cite"
+
+    def test_numeric_string_similarity_treated_as_hostile(self):
+        # Even numeric strings are rejected up front: rows should carry
+        # floats, and blanket float-parsing invites coercion surprises.
+        assert recommend_action("exact", "92") == "cite"
+        assert recommend_action("exact", "30") == "cite"
 
     def test_result_always_in_valid_actions(self):
         for mtype in ("exact", "paraphrased", "structural", "partial", "ai", None, 7):
@@ -217,9 +223,10 @@ class TestExtractJson:
         assert _extract_json(content) == {"q": "yes"}
 
     def test_braces_inside_strings_do_not_confuse_parser(self):
+        # Source literal '{\\"' -> content '{\"' -> JSON decodes '\"' -> '"'
         content = 'noise {"a": "value with } brace and {\\" quote"} tail'
         assert _extract_json(content) == {
-            "a": 'value with } brace and " quote'
+            "a": 'value with } brace and {" quote'
         }
 
     def test_malformed_first_object_falls_through_to_second(self):

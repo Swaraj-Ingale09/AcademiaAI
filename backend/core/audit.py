@@ -19,6 +19,7 @@ class AuditLog(models.Model):
         # record of usage, and it also carries IP/user-agent for the admin
         # console's activity stream.
         ("ai_detect", "AI Detect"),
+        ("login_failed", "Login Failed"),
     ]
 
     user = models.ForeignKey(

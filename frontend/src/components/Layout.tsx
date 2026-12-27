@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
+import { useAuthStore } from "@/stores/authStore";
 
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
-  "/dashboard":    { title: "Dashboard",           subtitle: "System health & performance overview." },
   "/plagiarism":   { title: "Plagiarism Check",    subtitle: "Scan content against millions of sources." },
   "/ai-detection": { title: "AI Detector",         subtitle: "Detect AI-generated content with ML analysis." },
   "/paraphraser":  { title: "Paraphraser",         subtitle: "Rewrite text with 9 AI-powered modes." },
@@ -22,8 +22,19 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const isAdmin = useAuthStore((s) => s.user?.is_admin) ?? false;
 
-  const info = pageTitles[location.pathname] || { title: "AcademiaAI", subtitle: "" };
+  // The dashboard's subtitle depends on which dashboard the role renders:
+  // personal workspace for regular users, system monitoring for admins.
+  const info =
+    location.pathname === "/dashboard"
+      ? {
+          title: "Dashboard",
+          subtitle: isAdmin
+            ? "System health & performance overview."
+            : "Your workspace — activities, quota and results.",
+        }
+      : pageTitles[location.pathname] || { title: "AcademiaAI", subtitle: "" };
 
   return (
     <div className="min-h-screen surface-base">

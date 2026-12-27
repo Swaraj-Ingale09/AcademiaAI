@@ -69,6 +69,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   fetchProfile: () => {
     // One in-flight profile fetch shared by every caller: React StrictMode's
     // double-mount was firing two /auth/profile/ requests per page load.
+    // NOTE: the cleanup must be chained with .finally() AFTER the assignment —
+    // a finally INSIDE the IIFE runs synchronously on the no-token path and
+    // would null the variable before it is ever assigned, permanently pinning
+    // a resolved promise and turning every later call into a no-op.
     if (profileRequest) return profileRequest;
     profileRequest = (async () => {
       try {
@@ -89,10 +93,10 @@ export const useAuthStore = create<AuthState>((set) => ({
         } else {
           set({ loading: false });
         }
-      } finally {
-        profileRequest = null;
       }
-    })();
+    })().finally(() => {
+      profileRequest = null;
+    });
     return profileRequest;
   },
 
